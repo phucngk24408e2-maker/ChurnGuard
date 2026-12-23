@@ -21,7 +21,7 @@ Có thể dùng Docker với `docker build -t churnguard .` và `docker run --rm
 
 ## Thử trong 3 phút
 
-1. **Tổng quan** — Chọn 50, 100 hoặc 200. Quan sát số ca tìm được trong lịch sử và đường tích lũy so với ngẫu nhiên. Di chuột trên vòng 3D để xoay, bấm để dừng. Chọn một dòng để xem SHAP. Hình 3D chỉ trang trí.
+1. **Tổng quan** — Lọc nhóm khách hàng, kéo thanh số khách hoặc chọn mục tiêu phát hiện để tính ngược số khách cần liên hệ. Quan sát phân bố điểm rủi ro và chọn mức 50, 100 hoặc 200. Quan sát số ca tìm được trong lịch sử và đường tích lũy so với ngẫu nhiên. Di chuột trên vòng 3D để xoay, bấm để dừng. Chọn một dòng để xem SHAP. Hình 3D chỉ trang trí.
 2. **Dữ liệu** — Tải CSV UTF-8 hoặc chọn sheet trong XLSX. Chọn nhãn, mã và giá trị rời bỏ. Trong bản IBM, chọn Churn, customerID và Yes. Xác nhận dữ liệu trước khi chuyển trang.
 3. **Chọn biến** — Kiểm tra biến bị chặn và tương quan. Loại thông tin phát sinh sau mốc dự báo, kể cả biến có tên vô hại. Lưu lựa chọn.
 4. **Huấn luyện** — Chọn thuật toán và F1, F2 hoặc F0.5. Chỉ xác nhận khi đã rà soát biến. Có thể tải pipeline, báo cáo và xem lịch sử của phiên hiện tại.

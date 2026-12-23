@@ -1,18 +1,178 @@
-<section class="orbit"><div><b>TÌM ĐÚNG TRONG NHÓM ƯU TIÊN</b>
-<div class="big">HITS <small>/ LIMIT khách</small></div>đã rời bỏ trong kỳ kiểm định
-<div class="pair"><span>Độ chính xác<strong>PREC</strong></span><span>So với ngẫu nhiên<strong>LIFT×</strong></span></div></div>
-<canvas width="520" height="540" title="Di chuột để xoay · Nhấn để dừng" tabindex="0" role="button" aria-label="Tạm dừng hoặc tiếp tục chuyển động 3D"></canvas></section>
+<div class="cg">
+<header><div><div class="eyebrow"><i></i> KIỂM ĐỊNH LỊCH SỬ <span id="source"></span></div><h1>Phân tích khách hàng rời bỏ</h1></div>
+<div class="filters"><label for="group">Nhóm khách hàng</label><select id="group"></select></div></header>
+<div class="metrics">
+<article><div class="tag"><i></i>Khách hàng</div><b id="n"></b><div class="note">Trong tập kiểm định</div></article>
+<article><div class="tag"><i></i>Đã rời bỏ</div><b id="left"></b><div class="note" id="rate"></div></article>
+<article><div class="tag"><i></i>Tìm đúng</div><b id="hits"></b><div class="note" id="prec"></div></article>
+<article class="orbit"><div class="tag">Hiệu quả chọn lọc</div><b id="lift"></b><div class="note">So với ngẫu nhiên</div>
+<canvas width="520" height="540" title="Di chuột để xoay · Nhấn để dừng" tabindex="0" role="button" aria-label="Tạm dừng hoặc tiếp tục chuyển động 3D"></canvas></article>
+</div>
+<div class="visuals">
+<section class="gain"><div class="head"><h2>Hiệu quả tiếp cận</h2><div class="toggle"><button id="count">Số khách</button><button id="cover">Mục tiêu %</button></div></div>
+<div class="legend"><span>Xếp theo rủi ro</span><span>Chọn ngẫu nhiên</span></div>
+<div class="chart"><svg id="plot" role="img" aria-label="Số ca rời bỏ tìm đúng theo số khách được liên hệ"></svg></div>
+<div class="control"><label for="budget" id="cap">Số khách liên hệ</label><output id="amount"></output><div class="choices" id="choices"></div></div>
+<input id="budget" type="range" min="1" aria-label="Điều chỉnh số khách hoặc mục tiêu">
+<div id="takeaway" aria-live="polite"></div>
+</section>
+<section class="dist"><h2>Phân bố điểm rủi ro</h2><div class="note">Toàn bộ nhóm khách đang xem</div>
+<div class="ring"><svg viewBox="0 0 220 220" id="donut" role="img" aria-label="Tỷ trọng ba mức điểm rủi ro"></svg><div><b id="share"></b><span id="level"></span></div></div>
+<div id="tiers"></div>
+</section>
+</div>
+</div>
 <style>
-.orbit{box-sizing:border-box;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:space-between;background:#10213c;color:#dbeafe;border-radius:20px;padding:24px;min-height:315px;overflow:hidden;font-size:14px}
-.orbit b{color:#76f1cf;font-size:11px;letter-spacing:.7px}.orbit .big{font-size:clamp(44px,4.7vw,76px);font-weight:750;color:white;letter-spacing:-2px;margin-top:16px}
-.orbit small{font-size:16px;color:#bfd1ee;letter-spacing:0}.pair{margin-top:30px;border-top:1px solid #344967;display:flex;gap:21px;padding-top:18px;font-size:12px}
-.pair strong{display:block;font-size:24px;color:white}.pair > span+span strong{color:#76f1cf}.orbit canvas{width:45%;min-width:0;cursor:pointer}
-@media(max-width:600px){.orbit{padding:16px}.orbit canvas{width:32%}.pair{gap:12px}}
+*{box-sizing:border-box}
+.cg{--ink:#142e39;--muted:#536976;--teal:#007c70;--coral:#dc604c;--green:#0c9983;--edge:#dfe9e9;--purple:#6953c7;color:var(--ink);font:14px/1.4 'Inter','Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;container-type:inline-size;padding:2px 1px 5px}
+header,.head,.control,.tag,.legend,.eyebrow,.tier,.choices{display:flex;align-items:center}
+header,.head{justify-content:space-between;gap:10px}
+.eyebrow{color:var(--teal);letter-spacing:1.25px;font-weight:750;font-size:11px;gap:9px}
+.eyebrow i,.tag i,.tier i{width:9px;height:9px;display:inline-block;border-radius:50%;background:currentColor}
+.eyebrow i{box-shadow:0 0 0 4px #d6f5eb;margin-left:4px}
+#source{color:var(--muted);letter-spacing:.4px;border-left:1px solid #bdcccc;padding-left:12px}
+h1,h2{margin:0;line-height:1.22;letter-spacing:-.035em}
+h1{font-size:clamp(24px,3.05cqw,35px);margin-top:8px}
+h2{font-size:clamp(17px,1.75cqw,21px)}
+button,select{font:inherit;cursor:pointer;color:inherit;border:0;background:none}
+.filters label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+select{display:block;border:1px solid #ccdada;background:white;border-radius:10px;padding:9px 15px;font-weight:600;max-width:235px;min-width:190px}
+.metrics,.visuals{display:grid;gap:16px;margin-top:18px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:23px}
+.visuals{grid-template-columns:1.87fr 1fr}
+article,section{background:#fff;border-radius:18px;border:1px solid var(--edge);box-shadow:0 3px 8px #142d3a04;min-width:0}
+article{position:relative;padding:18px 20px;overflow:hidden}
+.tag{gap:9px;font-weight:600;color:#374f5d;font-size:14px}
+.tag i{color:var(--purple);border-radius:3px;width:10px;height:10px}
+article:nth-child(2) i{color:var(--coral)}
+article:nth-child(3) i{color:var(--green)}
+article b,.ring b{display:block;font-size:clamp(29px,3.25cqw,40px);line-height:1.18;letter-spacing:-.04em;margin:9px 0 5px}
+article b span{font-size:17px;letter-spacing:0;font-weight:500;color:var(--muted)}
+.note{font-size:13px;color:var(--muted)}
+#rate strong{color:#b94d3c}#prec strong{color:var(--teal)}
+.orbit{background:linear-gradient(120deg,#102e3a,#10434a);color:#92ffe0;border:0}
+.orbit .tag,.orbit .note{color:#f3ffff;position:relative;z-index:1;pointer-events:none}
+.orbit canvas{position:absolute;right:0;width:42%;top:50%;transform:translateY(-50%);cursor:pointer;opacity:.9}
+.orbit b{position:relative;z-index:1;pointer-events:none}
+section{padding:21px 22px 16px}
+.toggle,.choices{display:flex;gap:2px;background:#eff4f6;padding:3px;border-radius:9px}
+button{border-radius:7px;font-weight:600;font-size:12px;color:var(--muted);padding:6px 11px}
+button:hover{background:#e2efed;color:#065d55}
+button[aria-pressed=true]{background:#fff;color:var(--teal);box-shadow:0 1px 4px #244e5326}
+.legend{gap:20px;font-size:12px;color:var(--muted);margin:10px 0 2px}
+.legend span:before{content:'';width:19px;display:inline-block;border-top:3px solid #008978;vertical-align:middle;margin-right:7px}
+.legend span+span:before{border-top:2px dashed #8d9bb4}
+.chart{height:222px;position:relative;margin-top:10px;cursor:crosshair;touch-action:pan-y}
+#plot{width:100%;height:100%;display:block;overflow:visible}
+.control{gap:8px;font-size:13px;color:var(--muted);margin-top:9px}
+output{font-weight:750;color:var(--teal);font-size:18px}
+.choices{margin-left:auto;background:none;gap:5px;padding:0}
+.choices button{padding:4px 10px;border:1px solid #d9e4e6}
+.choices button[aria-pressed=true]{color:white;background:#086f65;border-color:#086f65}
+input[type=range]{width:100%;margin:9px 0;accent-color:#008575;cursor:pointer}
+#takeaway{background:#e8f7f2;padding:11px 14px;border-radius:11px;font-size:13px;color:#11554a;line-height:1.55}
+.dist{display:flex;flex-direction:column}
+.dist .note{margin-top:7px}
+.ring{position:relative;width:min(83%,218px);margin:auto;aspect-ratio:1}
+.ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.ring b{font-size:31px;margin:0}
+.ring span{font-size:13px;color:var(--muted);margin-top:4px}
+#donut{width:100%;display:block;transform:rotate(-90deg)}
+circle{transition:stroke-width .2s;cursor:pointer}
+.tier{display:flex;width:100%;padding:10px 5px;border-radius:0;border-top:1px solid #edf1f4;gap:8px;color:var(--ink);font-size:14px;text-align:left}
+.tier span{margin-left:auto;min-width:35px;text-align:right}
+.tier small{font-weight:400;color:var(--muted);font-size:12px}
+.tier em{font-style:normal;text-align:right;width:52px;color:var(--muted);font-weight:500;font-size:13px}
+@container(max-width:980px){.visuals{grid-template-columns:1.62fr 1fr}.metrics,.visuals{gap:10px}article,section{padding:15px}.orbit canvas{opacity:.45}.head{flex-wrap:wrap}.tag,.tier{font-size:13px}.note{font-size:12px}.tier{gap:5px}.tier small{font-size:11px}.choices button{padding:4px 7px}}
+@container(max-width:760px){.metrics{grid-template-columns:1fr 1fr}.visuals{grid-template-columns:1fr}.ring{width:195px}header{flex-wrap:wrap}.filters,select{width:100%;max-width:none}.choices{margin-left:0}.control{flex-wrap:wrap;justify-content:space-between}.dist{padding:19px}.tag,.note{font-size:12px}.orbit canvas{opacity:.35}.eyebrow{font-size:10px}.chart{height:190px}.legend{gap:9px;font-size:11px}.metrics{margin-top:12px}.head{gap:10px}article{padding:12px}.cg{font-size:13px}}
 </style>
 <script>
+const $=id=>parentElement.querySelector('#'+id);
+const fmt=x=>x.toLocaleString('vi-VN'),pct=x=>(100*x).toLocaleString('vi-VN',{maximumFractionDigits:1})+'%';
+const select=$('group'),slider=$('budget'),svg=$('plot');
+const current=select.value||'0';
+select.replaceChildren(...data.groups.map((g,i)=>new Option(g.name,i)));
+select.value=current;
+let g, k, target=slider.dataset.mode==='target', total, n, cap, X, Y;
+const set=(id,v)=>$(id).textContent=v;
+set('source',data.source);
+function chooseMode(next,restore=false){
+ target=next;slider.dataset.mode=target?'target':'count';
+ $('count').setAttribute('aria-pressed',!target);$('cover').setAttribute('aria-pressed',target);
+ $('cover').disabled=!total;
+ set('cap',target?'Muốn tìm được':'Số khách liên hệ');
+ slider.max=target?100:n;
+ if(!restore)slider.value=target?Math.max(1,Math.floor(100*g.sum[k]/total)):k;
+ const preset=target?[25,50,75]:[50,100,200].filter(d=>d<=n);
+ $('choices').replaceChildren(...preset.map(v=>{
+   const el=document.createElement('button');el.textContent=v+(target?'%':'');el.value=v;
+   el.onclick=()=>{slider.value=v;refresh();sync()};return el
+ }));
+ refresh()
+}
+function sync(){
+ let key=select.value+':'+k;
+ if(slider.dataset.sent!==key){slider.dataset.sent=key;setStateValue('choice',{group:+select.value,k})}
+}
+function refresh(){
+ const value=+slider.value;
+ k=target?g.sum.findIndex(v=>v*100>=value*total):value;
+ k=Math.max(1,Math.min(n,k));slider.dataset.k=k;
+ const hits=g.sum[k],base=k*total/n;
+ set('amount',value+(target?'%':''));
+ $('choices').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',+el.value===value));
+ $('hits').innerHTML=fmt(hits)+' <span>/ '+fmt(k)+'</span>';
+ $('prec').innerHTML='<strong>'+pct(hits/k)+'</strong> nhóm ưu tiên';
+ set('lift',total?(hits/base).toFixed(2).replace('.',',')+'×':'—');
+ let inc=Math.min(n-k,50);
+ let msg=target?'Cần chọn ít nhất <b>'+fmt(k)+' khách</b> để tìm đúng '+hits+' trong '+total+' ca rời bỏ.':
+ 'Chọn <b>'+fmt(k)+' khách</b> đầu bảng tìm đúng <b>'+hits+' ca</b>. Chọn ngẫu nhiên dự kiến '+base.toLocaleString('vi-VN',{maximumFractionDigits:1})+' ca.';
+ if(inc)msg+=' Thêm '+inc+' khách tiếp theo sẽ tìm thêm <b>'+(g.sum[k+inc]-hits)+' ca</b> trong mẫu này.';
+ $('takeaway').innerHTML=msg;
+ drawPlot();
+}
+function drawPlot(){
+ const w=Math.max(240,svg.clientWidth),h=svg.clientHeight||220,L=n>5000?43:32,B=h-36,T=26,R=w-15;
+ cap=Math.min(n,Math.max(300,Math.ceil(k*1.15/100)*100));const peak=Math.max(g.sum[cap],cap*total/n,1);
+ const step=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000].find(x=>x>=peak/5)||10000;
+ const max=Math.ceil(peak/step)*step;
+ X=i=>L+(R-L)*i/cap;Y=v=>B-(B-T)*v/max;
+ let s='<defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#12b29a" stop-opacity=".25"/><stop offset="100%" stop-color="#12b29a" stop-opacity=".015"/></linearGradient></defs>';
+ function label(x,y,v,align='middle',c='#576e7c'){return '<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" font-size="11.5" fill="'+c+'">'+v+'</text>'}
+ s+=label(0,11,'Ca tìm đúng','start')+label(R,h-1,'Số khách liên hệ','end');for(let i=0;i<=max;i+=step)s+='<path d="M'+L+' '+Y(i)+'H'+R+'" stroke="#e2eaee" stroke-dasharray="4 4"/>'+label(L-7,Y(i)+4,fmt(i),'end');
+ const ticks=Math.min(cap,w<450?3:6);
+ for(let j=0;j<=ticks;j++){let i=Math.round(j*cap/ticks);s+=label(X(i),B+16,fmt(i),j===ticks?'end':'middle')}
+ let path='M'+L+' '+B;
+ for(let i=1;i<=cap;i++)path+='L'+X(i).toFixed(1)+' '+Y(g.sum[i]).toFixed(1);
+ const x=X(k),y=Y(g.sum[k]),v=Math.max(L+39,Math.min(R-39,x)),t=Math.max(0,y-37);
+ s+='<path d="'+path+'V'+B+'H'+L+'Z" fill="url(#fill)"/><path d="M'+L+' '+B+'L'+R+' '+Y(cap*total/n)+'" stroke="#8d9bb4" stroke-width="2" stroke-dasharray="6 5"/><path d="'+path+'" fill="none" stroke="#008978" stroke-width="3" stroke-linejoin="round"/>';
+ s+='<path d="M'+x+' '+B+'V'+y+'" stroke="#008978" stroke-dasharray="3 3"/><circle cx="'+x+'" cy="'+y+'" r="6" stroke="white" stroke-width="3" fill="#008978"/><rect x="'+(v-39)+'" y="'+t+'" width="78" height="26" rx="8" fill="#123443"/>'+label(v,t+17,g.sum[k]+' / '+k,'middle','white');
+ svg.innerHTML=s;svg.setAttribute('aria-label',g.sum[k]+' ca rời bỏ trong '+k+' khách đã chọn');
+}
+function donut(){
+ const colors=['#ed8066','#efbf60','#21aa98'],names=['Cao','Vừa','Thấp'],labels=['≥ 70%','40 – <70%','< 40%'];
+ let angle=0;$('tiers').replaceChildren();$('donut').replaceChildren();
+ const show=i=>{set('share',pct(g.bins[i]/n));set('level','Điểm '+names[i].toLowerCase());Array.from($('donut').children).forEach((e,j)=>e.setAttribute('stroke-width',i===j?29:21))};
+ g.bins.forEach((v,i)=>{
+   let f=v/n*100,gap=Math.min(.7,f*.12),arc=document.createElementNS('http://www.w3.org/2000/svg','circle');
+   Object.entries({cx:110,cy:110,r:86,pathLength:100,stroke:colors[i],fill:'none','stroke-dasharray':(f-gap)+' '+(100-f+gap),'stroke-dashoffset':-angle}).forEach(([a,b])=>arc.setAttribute(a,b));angle+=f;
+   $('donut').append(arc);let row=document.createElement('button');row.className='tier';
+   row.innerHTML='<i style="background:'+colors[i]+'"></i>'+names[i]+' <small>'+labels[i]+'</small><span>'+fmt(v)+'</span><em>'+pct(v/n)+'</em>';
+   row.onfocus=row.onmouseenter=row.onclick=arc.onmouseenter=arc.onclick=()=>show(i);$('tiers').append(row)
+ });show(0)
+}
+function change(reset){
+ g=data.groups[+select.value];n=g.sum.length-1;total=g.sum[n];k=Math.min(n,reset?100:+slider.dataset.k||100);
+ set('n',fmt(n));set('left',fmt(total));$('rate').innerHTML='<strong>'+pct(total/n)+'</strong> trong nhóm';
+ donut();chooseMode(!reset&&target&&!!total,!reset&&target&&!!total)
+}
+select.onchange=()=>{change(true);sync()};
+$('count').onclick=()=>{chooseMode(false);sync()};$('cover').onclick=()=>{chooseMode(true);sync()};
+slider.oninput=refresh;slider.onchange=sync;
+svg.onclick=e=>{let i=Math.round((e.clientX-svg.getBoundingClientRect().left-34)/(svg.clientWidth-46)*cap);k=Math.max(1,Math.min(n,i));chooseMode(false);sync()};
+change(false);let ro=new ResizeObserver(drawPlot);ro.observe(svg);
 (()=>{
-parentElement.querySelectorAll('[data-metric]').forEach(el=>el.textContent=data[el.dataset.metric]);
-let c=document.querySelector('.orbit canvas:not([data-ready])');if(!c)return;c.dataset.ready='1';
+let c=parentElement.querySelector('.orbit canvas:not([data-ready])');if(!c)return;c.dataset.ready='1';
 let g=c.getContext('2d'),t=0,dx=0,dy=0,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
 c.onpointermove=e=>{dx=e.offsetX/c.clientWidth-.5;dy=e.offsetY/c.clientHeight-.5;draw()};
 c.onclick=()=>{paused=!paused;if(!paused)requestAnimationFrame(loop)};
@@ -25,4 +185,5 @@ g.lineTo(260+q*(x*Math.cos(b)-h*Math.sin(b)),270+q*(x*Math.sin(b)+h*Math.cos(b))
 g.strokeStyle='hsla('+(205-52*Math.sin(u))+',92%,70%,.86)';g.lineWidth=2.5;g.stroke()}}
 function loop(ms){if(!c.isConnected||paused)return;if(ms-last>32){t+=.025;draw();last=ms}requestAnimationFrame(loop)}draw();if(!paused)requestAnimationFrame(loop)
 })();
+return ()=>ro.disconnect();
 </script>

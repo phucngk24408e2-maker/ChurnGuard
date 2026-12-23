@@ -386,3 +386,43 @@ if __name__ == "__main__":
     (out / "metrics.json").write_text(json.dumps(b["report"], indent=2))
     joblib.dump(b, out / "demo.joblib", compress=3)
     print(b["report"])
+
+
+def cohorts(bundle):
+    labels, points = bundle["y"], bundle["p"]
+    ordered = np.argsort(-points, kind="stable")
+    subsets = [("Tất cả khách hàng", ordered)]
+    val = bundle["val"]
+    aliases = {
+        "Month-to-month": "Hợp đồng tháng",
+        "One year": "Hợp đồng 1 năm",
+        "Two year": "Hợp đồng 2 năm",
+    }
+    for field in ("Contract", "Complain", "CityTier", "InternetService"):
+        if field not in bundle["train"]:
+            continue
+        col = val[field]
+        if col.nunique() > 8:
+            continue
+        for v in col.dropna().unique():
+            name = aliases.get(str(v), field + " · " + str(v))
+            if field == "Complain":
+                name = {"0": "Không khiếu nại", "1": "Có khiếu nại"}.get(str(v), name)
+            if field == "CityTier":
+                name = "Khu vực cấp " + str(v)
+            if field == "InternetService":
+                name = "Internet · " + str(v)
+            subsets.append(
+                (name, ordered[col.eq(v).fillna(False).to_numpy(dtype=bool)[ordered]])
+            )
+    groups = []
+    for name, idx in subsets:
+        counts = np.histogram(points[idx], bins=[0, 0.4, 0.7, 1])[0]
+        groups.append(
+            dict(
+                name=name,
+                sum=np.r_[0, labels[idx].cumsum()].tolist(),
+                bins=counts[::-1].tolist(),
+            )
+        )
+    return subsets, groups

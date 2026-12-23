@@ -12,12 +12,33 @@ import core as cg
 import ecommerce as ec
 
 st.set_page_config(page_title="ChurnGuard", layout="wide", page_icon="🛡️")
-st.html("""<style>.stMainBlockContainer{padding:4.2rem 2.4rem 2rem;max-width:1700px}
-[data-testid="stSidebar"]{width:235px!important;min-width:235px!important}
-[data-testid="stSidebar"] label[data-baseweb="radio"]{padding:10px 4px}
-[data-testid="stVerticalBlockBorderWrapper"]{background:#fff}
-[data-testid="stVerticalBlock"][style*="border:"]{background:white} h1,h2,h3{letter-spacing:-.035em}
-@media(max-width:700px){.stMainBlockContainer{padding:3.5rem 1rem}}</style>""")
+st.html("""<style>
+.stMainBlockContainer{padding:4rem 2.1rem 2rem;max-width:1650px}
+[data-testid="stSidebar"]{width:252px!important;min-width:252px!important;background:linear-gradient(180deg,#102e39,#102630)}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{padding:1rem 0.4rem}
+[data-testid="stSidebar"] [role="radiogroup"]{gap:5px}
+[data-testid="stSidebar"] [role="radiogroup"] label{width:100%;margin:0;padding:12px 8px;border-radius:11px;display:flex;align-items:center;gap:9px;color:#c7dce0}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(:checked){background:#204b50;color:#92ffe2}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover{background:#274550}
+[data-testid="stSidebar"] [role="radiogroup"] label > div > div:first-child:not([data-testid]){display:none}
+[data-testid="stSidebar"] [role="radiogroup"] label:has(:focus-visible){outline:2px solid #88e4ca}
+[data-testid="stSidebar"] [role="radiogroup"] label p{font-size:14px;color:inherit;white-space:nowrap}
+[data-testid="stSidebar"] [role="radiogroup"] label:before{font-family:'Material Symbols Rounded','Material Symbols Outlined';font-size:21px;line-height:1;content:'dashboard'}
+[data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(2) label:before{content:'database'}
+[data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(3) label:before{content:'tune'}
+[data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(4) label:before{content:'model_training'}
+[data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(5) label:before{content:'monitoring'}
+[data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(6) label:before{content:'query_stats'}
+[data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(7) label:before{content:'group'}
+[data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(8) label:before{content:'storefront'}
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p{font-size:11px;font-weight:700;letter-spacing:1.6px;color:#9dbbc3}
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"]{margin:20px 0 10px 10px}
+[data-testid="stMain"] [data-testid="stMetric"],.st-key-listing,.st-key-detail{background:white;border-radius:18px;border:1px solid #dfe9e9;padding:18px}
+[data-testid="stMain"] [data-testid="stMetricValue"]{color:#007c70}
+h1,h2,h3{letter-spacing:-.035em}
+.st-key-listing h3,.st-key-detail h3{font-size:20px;padding-top:0}
+@media(max-width:700px){.stMainBlockContainer{padding:3.5rem .9rem 1rem}}
+</style>""")
 S = st.session_state
 
 
@@ -88,86 +109,82 @@ def explain(row):
 
 
 def overview():
-    a, z = st.columns([3, 2])
-    a.title("Tổng quan giữ chân")
-    a.caption(f"Kiểm định lịch sử   /   {S.active}   /   {len(y):,} khách hàng")
-    opts = [k for k in (50, 100, 200) if k <= len(y)] or [len(y)]
-    k = z.segmented_control(
-        "Số khách ưu tiên",
-        opts,
-        default=100 if 100 in opts else opts[0],
-        selection_mode="single",
-        required=True,
-        width="stretch",
+    subsets, groups = cg.cohorts(b)
+    markup, script = (
+        (cg.ROOT / "orbit.html").read_text(encoding="utf8").split("<script>")
     )
-    m = cg.scores(y, p, r["threshold"], k)
-    a, z = st.columns([1.35, 1])
-    html = (cg.ROOT / "orbit.html").read_text(encoding="utf8")
-    values = dict(
-        HITS=m["Hits"], LIMIT=k, PREC=f"{m['P_K']:.1%}", LIFT=f"{m['Lift']:.2f}"
+    dashboard = st.components.v2.component(
+        "retention_planner",
+        html=markup,
+        js="export default function({parentElement,data,setStateValue}){"
+        + script.split("</script>")[0]
+        + "}",
     )
-    for token in values:
-        html = html.replace(token, '<span data-metric="' + token + '"></span>')
-    with a:
-        markup, script = html.split("<script>")
-        js = script.split("</script>")[0].replace(
-            "document.querySelector", "parentElement.querySelector"
+    result = dashboard(
+        data=dict(groups=groups, source=S.active),
+        key="plan" + b["version"],
+        on_choice_change=lambda: None,
+    )
+    choice = result.choice or {}
+    group = max(0, min(int(choice.get("group", 0)), len(groups) - 1))
+    groupname, idx = subsets[group]
+    k = max(1, min(len(idx), int(choice.get("k", 100))))
+    ranked = idx[:k]
+    with st.expander("Cách đọc biểu đồ và điểm rủi ro"):
+        st.write(
+            "Trục ngang là số khách được chọn từ điểm cao xuống thấp. Trục dọc là số người thực sự rời bỏ trong nhóm đã chọn. Bấm vào đường biểu diễn hoặc kéo thanh trượt để thử mức liên hệ khác."
         )
-        st.components.v2.component(
-            "churn_orbit",
-            html=markup,
-            js="export default function({parentElement,data}){" + js + "}",
-        )(data=values, key="orb" + str(k) + b["version"])
-    with z.container(border=True):
-        st.markdown("#### Khách rời bỏ được tìm thấy")
-        x = np.arange(min(300, len(y)) + 1)
-        fig = go.Figure()
-        fig.add_scatter(
-            x=x,
-            y=np.r_[0, y[order].cumsum()][: len(x)],
-            name="Theo điểm rủi ro",
-            line_color="#007f70",
+        st.write(
+            "Mục tiêu % là tỷ lệ số ca rời bỏ thực tế muốn phát hiện trong nhóm. Số khách tối thiểu được tính trên dữ liệu lịch sử. Điểm rủi ro chưa hiệu chuẩn. Các mốc 40% và 70% trên biểu đồ tròn chỉ dùng để phân nhóm, độc lập với ngưỡng cảnh báo của mô hình."
         )
-        fig.add_scatter(x=x, y=x * y.mean(), name="Ngẫu nhiên", line_color="#acbacd")
-        fig.add_annotation(
-            x=k,
-            y=m["Hits"],
-            text=str(m["Hits"]),
-            bgcolor="#10213c",
-            font_color="white",
-            borderpad=4,
-            ay=-30,
-            ax=0,
-        )
-        fig.update_layout(
-            height=237,
-            margin=dict(t=10, l=5, r=12, b=5),
-            legend=dict(orientation="h", y=1.2),
-            xaxis_title="Số khách ưu tiên",
-        )
-        st.plotly_chart(fig, width="stretch")
-    a, z = st.columns([1.6, 1])
-    with a.container(border=True):
-        st.subheader("Khách hàng ưu tiên")
-        st.caption("Chọn một dòng để xem đóng góp SHAP bên phải.")
+    a, z = st.columns([1.65, 1])
+    with a.container(key="listing"):
+        st.subheader(f"Danh sách ưu tiên · {k} khách")
+        st.caption(f"{groupname}  /  Chọn một dòng để xem lý do xếp hạng.")
         cols = [b["key"]] + [
-            c for c in ["Contract", "MonthlyCharges"] if c in b["train"]
+            c
+            for c in ["Contract", "MonthlyCharges", "OrderCount", "DaySinceLastOrder"]
+            if c in b["train"]
         ]
-        table = b["val"][cols].iloc[order[:k]].reset_index(drop=True)
-        table["Rủi ro (%)"] = np.round(p[order[:k]] * 100, 2)
+        table = b["val"][cols].iloc[ranked].reset_index(drop=True)
+        table["Điểm rủi ro (%)"] = np.round(p[ranked] * 100, 1)
+        disp = table.rename(
+            columns={
+                b["key"]: "Mã khách",
+                "Contract": "Hợp đồng",
+                "MonthlyCharges": "Phí tháng ($)",
+                "OrderCount": "Số đơn",
+                "DaySinceLastOrder": "Ngày từ đơn cuối",
+            }
+        )
+        if "Hợp đồng" in disp:
+            disp["Hợp đồng"] = disp["Hợp đồng"].replace(
+                {
+                    "Month-to-month": "Theo tháng",
+                    "One year": "1 năm",
+                    "Two year": "2 năm",
+                }
+            )
         event = st.dataframe(
-            table,
+            disp,
+            key=f"q{b['version']}_{group}_{k}",
             selection_mode="single-row",
             on_select="rerun",
             hide_index=True,
-            height=280,
+            height=min(320, 40 + 36 * k),
             width="stretch",
+            column_config={
+                "Điểm rủi ro (%)": st.column_config.ProgressColumn(
+                    min_value=0, max_value=100, format="%.1f%%"
+                )
+            },
         )
-        export(table, "Xuất Top K · validation")
-    with z.container(border=True):
+        export(table, "Tải danh sách CSV")
+    with z.container(key="detail"):
         if event.selection.rows:
-            ix = order[event.selection.rows[0]]
-            st.write(str(b["val"].iloc[ix][b["key"]]))
+            ix = ranked[event.selection.rows[0]]
+            st.subheader("Hồ sơ rủi ro")
+            st.text(str(b["val"].iloc[ix][b["key"]]) + "  •  " + format(p[ix], ".1%"))
             explain(b["val"].iloc[[ix]])
         else:
             bars()
@@ -561,11 +578,14 @@ pages = {
     "Thương mại điện tử": commerce,
 }
 with st.sidebar:
-    st.header("ChurnGuard")
+    st.html(
+        """<div style="display:flex;gap:11px;align-items:center;font-weight:750;letter-spacing:-.8px;font-size:23px;color:white;padding:0 0 13px 6px"><span style="font-family:Material Symbols Rounded;font-weight:400;color:#81ebcd;font-size:32px">shield</span>ChurnGuard</div>"""
+    )
     page = st.radio("KHÔNG GIAN ML", list(pages))
     st.divider()
-    st.write(S.active)
-    st.caption(f"{r['winner']}  ·  {b['version']}")
+    st.caption("MÔ HÌNH ĐANG DÙNG")
+    st.write(r["winner"])
+    st.caption(S.active)
 try:
     pages[page]()
 except (ValueError, KeyError, TypeError, ImportError, OSError) as err:
