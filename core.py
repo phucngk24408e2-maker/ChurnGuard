@@ -1,0 +1,388 @@
+"""ChurnGuard • One snapshot per customer. All transformations are fitted inside CV."""
+
+import hashlib
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    average_precision_score,
+    confusion_matrix,
+    precision_recall_curve,
+    roc_auc_score,
+)
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+from xgboost import XGBClassifier
+
+ROOT = Path(__file__).parent
+URL = "https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv"
+SHA = "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91"
+SEED = 42
+NAMES = ["Logistic Regression", "Random Forest", "Gradient Boosting", "XGBoost"]
+
+
+def sample():
+    path = ROOT / "data/telco.csv"
+    if not path.exists():
+        path.parent.mkdir(exist_ok=True)
+        payload = urllib.request.urlopen(URL, timeout=40).read()
+        if hashlib.sha256(payload).hexdigest() != SHA:
+            raise ValueError("Dữ liệu mẫu đã thay đổi")
+        path.write_bytes(payload)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != SHA:
+        raise ValueError("Sai mã kiểm tra dữ liệu IBM")
+    return clean(pd.read_csv(path))
+
+
+def clean(df):
+    df = df.copy()
+    df.columns = df.columns.astype(str).str.strip()
+    if df.columns.duplicated().any():
+        raise ValueError("Tên cột bị trùng")
+    for c in df:
+        if not pd.api.types.is_numeric_dtype(df[c]):
+            s = df[c].astype("str").str.strip().replace("", np.nan)
+            df[c] = s
+            if not re.search("id$|phone|code|zip", c, re.I):
+                x = pd.to_numeric(s, errors="coerce")
+                if x.count() == s.count():
+                    df[c] = x
+    return df.replace([np.inf, -np.inf], np.nan)
+
+
+def advice(d, target, key):
+    result = {}
+    for c in d:
+        n = re.sub("[^a-z0-9]", "", c.lower())
+        if c in [target, key]:
+            reason = "Khóa hoặc nhãn"
+        elif re.search(
+            "churn|attrition|exitdate|cancel|termination|closedate|reason|future|outcome|label|target|status|prediction|probability|churnscore|retention",
+            n,
+        ):
+            reason = "Nguy cơ lộ nhãn"
+        elif re.search(
+            "id$|email|address|name$|phone(number)?$|date$|timestamp|gender|seniorcitizen|^age$",
+            n,
+        ):
+            reason = "Định danh, thời gian hoặc thuộc tính nhạy cảm"
+        elif d[c].nunique() < 2 or d[c].isna().mean() > 0.8:
+            reason = "Ít thông tin"
+        elif not pd.api.types.is_numeric_dtype(d[c]) and d[c].nunique() > 100:
+            reason = "Quá nhiều nhóm"
+        else:
+            reason = "Đề xuất"
+        result[c] = reason
+    return result
+
+
+def split(d, target, key, pos):
+    d = d.drop_duplicates().reset_index(drop=True)
+    if key == target or d[key].isna().any() or d[key].duplicated().any():
+        raise ValueError("Chọn mã riêng cho từng khách. Cần một dòng mỗi khách.")
+    if (
+        d[target].isna().any()
+        or d[target].nunique() != 2
+        or pos not in d[target].values
+        or d[target].value_counts().min() < 15
+    ):
+        raise ValueError("Cần nhãn nhị phân đầy đủ và ít nhất 15 bản ghi mỗi lớp.")
+    y = (d[target] == pos).astype(int)
+    rest, test = train_test_split(d.index, test_size=0.2, stratify=y, random_state=SEED)
+    train, val = train_test_split(
+        rest, test_size=0.2, stratify=y.loc[rest], random_state=SEED
+    )
+    return d, y, train, val, test
+
+
+def as_objects(x):
+    return x.astype(object).where(x.notna(), np.nan)
+
+
+def build(x):
+    nums = x.select_dtypes(include="number").columns.tolist()
+    cats = [c for c in x if c not in nums]
+    pre = ColumnTransformer(
+        [
+            (
+                "num",
+                Pipeline(
+                    [
+                        (
+                            "fill",
+                            SimpleImputer(strategy="median", keep_empty_features=True),
+                        ),
+                        ("scale", StandardScaler()),
+                    ]
+                ),
+                nums,
+            ),
+            (
+                "cat",
+                Pipeline(
+                    [
+                        ("object", FunctionTransformer(as_objects)),
+                        (
+                            "fill",
+                            SimpleImputer(
+                                strategy="most_frequent", keep_empty_features=True
+                            ),
+                        ),
+                        (
+                            "encode",
+                            OneHotEncoder(
+                                handle_unknown="ignore",
+                                sparse_output=False,
+                                max_categories=32,
+                            ),
+                        ),
+                    ]
+                ),
+                cats,
+            ),
+        ]
+    )
+    return pre
+
+
+def scores(y, p, t, k):
+    y = np.asarray(y)
+    p = np.asarray(p)
+    tn, fp, fn, tp = map(int, confusion_matrix(y, p >= t, labels=[0, 1]).ravel())
+    k = min(len(y), max(1, int(k)))
+    hits = int(y[np.argsort(-p, kind="stable")[:k]].sum())
+    return dict(
+        AP=float(average_precision_score(y, p)),
+        AUC=float(roc_auc_score(y, p)),
+        Precision=tp / max(1, tp + fp),
+        Recall=tp / max(1, tp + fn),
+        F1=2 * tp / max(1, 2 * tp + fp + fn),
+        Accuracy=(tp + tn) / len(y),
+        TN=tn,
+        FP=fp,
+        FN=fn,
+        TP=tp,
+        K=k,
+        Hits=hits,
+        P_K=hits / k,
+        R_K=hits / max(1, int(y.sum())),
+        Lift=float(hits / k / y.mean()),
+    )
+
+
+def threshold(y, p, beta=1):
+    a, b, t = precision_recall_curve(y, p)
+    return float(t[np.argmax(((1 + beta**2) * a * b / (beta**2 * a + b + 1e-12))[:-1])])
+
+
+def grouped(y, x):
+    from sklearn.model_selection import StratifiedGroupKFold
+
+    groups = pd.util.hash_pandas_object(x, index=False).to_numpy()
+
+    def partition(indices, n):
+        cv = StratifiedGroupKFold(n, shuffle=True, random_state=SEED)
+        return cv.split(x.iloc[indices], y.iloc[indices], groups[indices])
+
+    rest, te = next(partition(np.arange(len(x)), 5))
+    a, b = next(partition(rest, 5))
+    tr, va = rest[a], rest[b]
+    cv = list(partition(tr, 3))
+    for ix in [tr, va, te] + [tr[j] for pair in cv for j in pair]:
+        if y.iloc[ix].nunique() != 2:
+            raise ValueError("Cần thêm nhóm khách ở cả hai lớp")
+    return tr, va, te, cv
+
+
+def fit(
+    df,
+    target,
+    key,
+    pos,
+    features,
+    names=NAMES,
+    beta=1,
+    progress=None,
+    group_profiles=False,
+):
+    d, y, tr, va, te = split(df, target, key, pos)
+    allowed = advice(d.loc[tr], target, key)
+    if not features or not names or any(allowed.get(c) != "Đề xuất" for c in features):
+        raise ValueError("Kiểm tra lại biến đầu vào và thuật toán")
+    x = d[features]
+    folds = StratifiedKFold(3, shuffle=True, random_state=SEED)
+    if group_profiles:
+        tr, va, te, folds = grouped(y, x)
+    candidates = [
+        (LogisticRegression(max_iter=500), {"alpha": [10.0, 1.0]}),
+        (
+            RandomForestClassifier(n_estimators=90, n_jobs=2, random_state=SEED),
+            {"min_samples_leaf": [4, 12]},
+        ),
+        (
+            GradientBoostingClassifier(n_estimators=70, random_state=SEED),
+            {"max_depth": [2, 3]},
+        ),
+        (
+            XGBClassifier(
+                n_estimators=90, learning_rate=0.07, n_jobs=2, random_state=SEED
+            ),
+            {"max_depth": [2, 4]},
+        ),
+    ]
+    rows = []
+    best = -1
+    for name, (est, grid) in zip(NAMES, candidates):
+        if name not in names:
+            continue
+        if progress:
+            progress(name)
+        pipe = Pipeline([("prep", build(x.loc[tr])), ("model", est)])
+        search = GridSearchCV(
+            pipe,
+            {"model__" + k: v for k, v in grid.items()},
+            cv=folds,
+            scoring="average_precision",
+            error_score="raise",
+        )
+        search.fit(x.loc[tr], y.loc[tr])
+        p = search.predict_proba(x.loc[va])[:, 1]
+        ap = float(average_precision_score(y.loc[va], p))
+        rows.append(
+            dict(
+                Model=name,
+                CV_AP=float(search.best_score_),
+                Val_AP=ap,
+                Params=str(search.best_params_),
+            )
+        )
+        if ap > best:
+            best = ap
+            model = search.best_estimator_
+            winner = name
+            pv = p
+    t = threshold(y.loc[va], pv, beta)
+    pt = model.predict_proba(x.loc[te])[:, 1]
+    report = dict(
+        winner=winner,
+        group_profiles=group_profiles,
+        threshold=t,
+        beta=beta,
+        sizes=[len(tr), len(va), len(te)],
+        leaderboard=sorted(rows, key=lambda r: -r["Val_AP"]),
+        validation=scores(y.loc[va], pv, t, 100),
+        test=scores(y.loc[te], pt, t, 100),
+        features=features,
+    )
+    ver = hashlib.sha256(
+        pd.util.hash_pandas_object(d, index=False).values.tobytes()
+        + json.dumps(report).encode()
+    ).hexdigest()[:10]
+    return dict(
+        report=report,
+        version=ver,
+        model=model,
+        key=key,
+        target=target,
+        pos=str(pos),
+        train=x.loc[tr],
+        val=d.loc[va],
+        y=y.loc[va].to_numpy(),
+        p=pv,
+    )
+
+
+def align(bundle, d):
+    ref = bundle["train"]
+    missing = ref.columns.difference(d.columns)
+    if len(missing):
+        raise ValueError("Thiếu cột " + ", ".join(missing))
+    x = d[ref.columns].copy()
+    for c in x:
+        if pd.api.types.is_numeric_dtype(ref[c]):
+            x[c] = pd.to_numeric(x[c], errors="raise")
+        else:
+            x[c] = x[c].astype("str")
+    return x
+
+
+def local(bundle, x):
+    import shap
+
+    pre, est = bundle["model"].steps
+    prep = pre[1]
+    model = est[1]
+    z = prep.transform(x)
+    bg = prep.transform(
+        bundle["train"].sample(min(80, len(bundle["train"])), random_state=42)
+    )
+    if isinstance(model, LogisticRegression):
+        values = shap.LinearExplainer(model, bg)(z).values
+    else:
+        values = shap.TreeExplainer(model)(z).values
+    if values.ndim == 3:
+        values = values[:, :, 1]
+    names = list(prep.transformers_[0][2])
+    cats = prep.transformers_[1][2]
+    if cats:
+        enc = prep.named_transformers_["cat"]["encode"]
+        for c, cat in zip(cats, enc.categories_):
+            names.extend([c] * min(32, len(cat)))
+    return (
+        pd.Series(values[0], index=names)
+        .groupby(level=0)
+        .sum()
+        .sort_values(key=abs, ascending=False)
+    )
+
+
+def drift(bundle, x):
+    rows = []
+    for c, s in bundle["train"].items():
+        a, b = s, x[c]
+        if pd.api.types.is_numeric_dtype(s):
+            edges = np.unique(
+                np.r_[-np.inf, s.quantile(np.arange(0.1, 1, 0.1)).values, np.inf]
+            )
+            a, b = pd.cut(a, edges), pd.cut(b, edges)
+
+        def dist(col):
+            return col.astype("str").fillna("∅").value_counts(normalize=True)
+
+        rows.append((c, float(dist(a).sub(dist(b), fill_value=0).abs().sum() / 2)))
+    return pd.DataFrame(rows, columns=["Biến", "Độ lệch TV"]).sort_values(
+        "Độ lệch TV", ascending=False
+    )
+
+
+def demo():
+    d = sample()
+    args = ("Churn", "customerID", "Yes")
+    tr = split(d, *args)[2]
+    return fit(
+        d,
+        *args,
+        [c for c, r in advice(d.loc[tr], *args[:2]).items() if r == "Đề xuất"],
+        progress=print,
+    )
+
+
+if __name__ == "__main__":
+    from core import demo as train_demo
+
+    b = train_demo()
+    out = ROOT / "reports"
+    out.mkdir(exist_ok=True)
+    (out / "metrics.json").write_text(json.dumps(b["report"], indent=2))
+    joblib.dump(b, out / "demo.joblib", compress=3)
+    print(b["report"])

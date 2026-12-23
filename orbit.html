@@ -1,0 +1,28 @@
+<section class="orbit"><div><b>TÌM ĐÚNG TRONG NHÓM ƯU TIÊN</b>
+<div class="big">HITS <small>/ LIMIT khách</small></div>đã rời bỏ trong kỳ kiểm định
+<div class="pair"><span>Độ chính xác<strong>PREC</strong></span><span>So với ngẫu nhiên<strong>LIFT×</strong></span></div></div>
+<canvas width="520" height="540" title="Di chuột để xoay · Nhấn để dừng" tabindex="0" role="button" aria-label="Tạm dừng hoặc tiếp tục chuyển động 3D"></canvas></section>
+<style>
+.orbit{box-sizing:border-box;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:space-between;background:#10213c;color:#dbeafe;border-radius:20px;padding:24px;min-height:315px;overflow:hidden;font-size:14px}
+.orbit b{color:#76f1cf;font-size:11px;letter-spacing:.7px}.orbit .big{font-size:clamp(44px,4.7vw,76px);font-weight:750;color:white;letter-spacing:-2px;margin-top:16px}
+.orbit small{font-size:16px;color:#bfd1ee;letter-spacing:0}.pair{margin-top:30px;border-top:1px solid #344967;display:flex;gap:21px;padding-top:18px;font-size:12px}
+.pair strong{display:block;font-size:24px;color:white}.pair > span+span strong{color:#76f1cf}.orbit canvas{width:45%;min-width:0;cursor:pointer}
+@media(max-width:600px){.orbit{padding:16px}.orbit canvas{width:32%}.pair{gap:12px}}
+</style>
+<script>
+(()=>{
+parentElement.querySelectorAll('[data-metric]').forEach(el=>el.textContent=data[el.dataset.metric]);
+let c=document.querySelector('.orbit canvas:not([data-ready])');if(!c)return;c.dataset.ready='1';
+let g=c.getContext('2d'),t=0,dx=0,dy=0,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
+c.onpointermove=e=>{dx=e.offsetX/c.clientWidth-.5;dy=e.offsetY/c.clientHeight-.5;draw()};
+c.onclick=()=>{paused=!paused;if(!paused)requestAnimationFrame(loop)};
+c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click()}};
+function draw(){g.clearRect(0,0,520,540);let a=.75+.16*Math.sin(t)+dy,b=-.42+dx+t*.12;
+for(let j=0;j<60;j++){let u=j*Math.PI/30+t*.14;g.beginPath();
+for(let i=0;i<=64;i++){let v=i*Math.PI/32,r=165+60*Math.cos(v),x=r*Math.cos(u),y=r*Math.sin(u),z=60*Math.sin(v)+23*Math.sin(u*3+t);
+let h=y*Math.cos(a)-z*Math.sin(a),q=970/(970-y*Math.sin(a)-z*Math.cos(a));
+g.lineTo(260+q*(x*Math.cos(b)-h*Math.sin(b)),270+q*(x*Math.sin(b)+h*Math.cos(b)))}
+g.strokeStyle='hsla('+(205-52*Math.sin(u))+',92%,70%,.86)';g.lineWidth=2.5;g.stroke()}}
+function loop(ms){if(!c.isConnected||paused)return;if(ms-last>32){t+=.025;draw();last=ms}requestAnimationFrame(loop)}draw();if(!paused)requestAnimationFrame(loop)
+})();
+</script>

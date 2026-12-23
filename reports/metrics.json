@@ -1,0 +1,89 @@
+{
+  "winner": "Gradient Boosting",
+  "threshold": 0.35327885211736815,
+  "beta": 1,
+  "sizes": [
+    4507,
+    1127,
+    1409
+  ],
+  "leaderboard": [
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6637868042087672,
+      "Val_AP": 0.6704495917695652,
+      "Params": "{'model__max_depth': 2}"
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6649707569615328,
+      "Val_AP": 0.6689171529889948,
+      "Params": "{'model__max_depth': 2}"
+    },
+    {
+      "Model": "Logistic Regression",
+      "CV_AP": 0.6584997472077687,
+      "Val_AP": 0.6643212908100452,
+      "Params": "{'model__alpha': 1.0}"
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6654724493254726,
+      "Val_AP": 0.6623735294654303,
+      "Params": "{'model__min_samples_leaf': 12}"
+    }
+  ],
+  "validation": {
+    "AP": 0.6704495917695652,
+    "AUC": 0.8512574119852002,
+    "Precision": 0.6056338028169014,
+    "Recall": 0.7190635451505016,
+    "F1": 0.6574923547400612,
+    "Accuracy": 0.8012422360248447,
+    "TN": 688,
+    "FP": 140,
+    "FN": 84,
+    "TP": 215,
+    "K": 100,
+    "Hits": 75,
+    "P_K": 0.75,
+    "R_K": 0.2508361204013378,
+    "Lift": 2.8269230769230766
+  },
+  "test": {
+    "AP": 0.6590824435680599,
+    "AUC": 0.8429770854323284,
+    "Precision": 0.5630252100840336,
+    "Recall": 0.7165775401069518,
+    "F1": 0.6305882352941177,
+    "Accuracy": 0.7771469127040455,
+    "TN": 827,
+    "FP": 208,
+    "FN": 106,
+    "TP": 268,
+    "K": 100,
+    "Hits": 81,
+    "P_K": 0.81,
+    "R_K": 0.21657754010695188,
+    "Lift": 3.051577540106952
+  },
+  "features": [
+    "Partner",
+    "Dependents",
+    "tenure",
+    "PhoneService",
+    "MultipleLines",
+    "InternetService",
+    "OnlineSecurity",
+    "OnlineBackup",
+    "DeviceProtection",
+    "TechSupport",
+    "StreamingTV",
+    "StreamingMovies",
+    "Contract",
+    "PaperlessBilling",
+    "PaymentMethod",
+    "MonthlyCharges",
+    "TotalCharges"
+  ]
+}

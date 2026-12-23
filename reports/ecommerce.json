@@ -1,0 +1,95 @@
+{
+  "winner": "Random Forest",
+  "group_profiles": true,
+  "threshold": 0.3466809674478382,
+  "beta": 1,
+  "sizes": [
+    3603,
+    901,
+    1126
+  ],
+  "leaderboard": [
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.7381157141484224,
+      "Val_AP": 0.7972602469723701,
+      "Params": "{'model__min_samples_leaf': 4}"
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.7285344543770162,
+      "Val_AP": 0.7473495123095493,
+      "Params": "{'model__max_depth': 4}"
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.7088286272196435,
+      "Val_AP": 0.710583949811203,
+      "Params": "{'model__max_depth': 3}"
+    },
+    {
+      "Model": "Logistic Regression",
+      "CV_AP": 0.6236048291811113,
+      "Val_AP": 0.6723764540673212,
+      "Params": "{'model__alpha': 10.0}"
+    }
+  ],
+  "validation": {
+    "AP": 0.7972602469723701,
+    "AUC": 0.9386638324783922,
+    "Precision": 0.7215189873417721,
+    "Recall": 0.75,
+    "F1": 0.7354838709677419,
+    "Accuracy": 0.9089900110987791,
+    "TN": 705,
+    "FP": 44,
+    "FN": 38,
+    "TP": 114,
+    "K": 100,
+    "Hits": 84,
+    "P_K": 0.84,
+    "R_K": 0.5526315789473685,
+    "Lift": 4.979210526315789
+  },
+  "test": {
+    "AP": 0.7998813646796745,
+    "AUC": 0.9344017094017094,
+    "Precision": 0.7354497354497355,
+    "Recall": 0.7315789473684211,
+    "F1": 0.7335092348284961,
+    "Accuracy": 0.9103019538188277,
+    "TN": 886,
+    "FP": 50,
+    "FN": 51,
+    "TP": 139,
+    "K": 100,
+    "Hits": 86,
+    "P_K": 0.86,
+    "R_K": 0.45263157894736844,
+    "Lift": 5.096631578947369
+  },
+  "features": [
+    "Tenure",
+    "PreferredLoginDevice",
+    "CityTier",
+    "WarehouseToHome",
+    "PreferredPaymentMode",
+    "HourSpendOnApp",
+    "NumberOfDeviceRegistered",
+    "PreferedOrderCat",
+    "SatisfactionScore",
+    "Complain",
+    "OrderAmountHikeFromlastYear",
+    "CouponUsed",
+    "OrderCount",
+    "DaySinceLastOrder",
+    "CashbackAmount"
+  ],
+  "audit": {
+    "raw": 5630,
+    "same_except_id": 556,
+    "profiles": 4825,
+    "churn_raw": 948,
+    "churn_kept": 948
+  }
+}

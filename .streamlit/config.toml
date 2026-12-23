@@ -1,0 +1,14 @@
+[theme]
+base = "light"
+primaryColor = "#007f70"
+backgroundColor = "#f3f6fa"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#13223a"
+baseRadius = "large"
+[theme.sidebar]
+backgroundColor = "#101c32"
+secondaryBackgroundColor = "#213f4b"
+primaryColor = "#76f1cf"
+textColor = "#e5f1ff"
+[server]
+maxUploadSize = 25
