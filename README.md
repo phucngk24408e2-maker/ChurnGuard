@@ -1,66 +1,59 @@
-# ChurnGuard · Dự đoán khách hàng rời bỏ
+# ChurnGuard v4 · Dự đoán khách hàng rời bỏ trong thương mại điện tử
 
-Ứng dụng Streamlit tiếng Việt cho dữ liệu dạng bảng có một bản ghi tại một mốc thời gian cho mỗi khách hàng. Xếp hạng đối tượng cần liên hệ, thử ngưỡng trên validation và xem giải thích SHAP. [Figma](https://www.figma.com/design/VKDNzVxsnYRgAY710C65h3?node-id=2-2) · [Prototype](https://www.figma.com/proto/VKDNzVxsnYRgAY710C65h3/ChurnGuard?node-id=2-2&starting-point-node-id=2%3A2)
+[Ứng dụng Streamlit](https://churnguard-uel.streamlit.app/) · [Nguồn duy nhất trên Kaggle](https://www.kaggle.com/datasets/ankitverma2010/ecommerce-customer-churn-analysis-and-prediction) · [Kết quả thực nghiệm](reports/ecommerce.json)
 
-## Chạy bản mẫu
+## Dữ liệu và quy trình
 
-Trên Windows cài Python 3.12 x64 với Python Launcher, giải nén và nhấp đúp **run.bat**. Lần đầu cần Internet để lấy các thư viện và khoảng 1 MB dữ liệu mẫu. Khi dịch vụ sẵn sàng, mở http://localhost:8501. Dừng bằng Ctrl+C.
+Ứng dụng dùng duy nhất bộ E-Commerce Customer Churn của Ankit Verma. Hàm load trong ecommerce.py kiểm tra SHA-256 của E Commerce Dataset.xlsx rồi đọc trang E Comm. Chương trình giữ 5.630 khách, gồm 948 ca Churn = 1. Không nối dữ liệu từ các tệp tải lên. Trang Dự đoán chỉ chấm điểm, bỏ qua nhãn và không cập nhật tham số.
 
-Với terminal Linux hoặc macOS, chạy từ thư mục chứa app.py. Trên macOS, cài libomp nếu XGBoost yêu cầu.
+Giữ cố định 15 biến liệt kê trong ecommerce.FEATURES. CustomerID dùng để ghép nhóm và hiển thị. Churn là nhãn. Gender, MaritalStatus và NumberOfAddress không dùng làm đầu vào. Chuẩn hóa tên nhóm đồng nghĩa trước khi chia. Bước điền thiếu, chuẩn hóa biến số và one-hot đều học trong từng phần huấn luyện.
+
+Sau chuẩn hóa còn 4.825 hồ sơ phân biệt. Ghép các hồ sơ trùng và 2.815 cặp có mã cách nhau 2.815, số thiết bị chênh 1, hoàn tiền chênh 25, cùng mức hài lòng, cấp khu vực và khiếu nại. Quy tắc này dành riêng cho tệp đã xác minh và không dùng nhãn. Kiểm tra thêm sai khác nhỏ ở một biến số. Nối bắc cầu thành 2.385 nhóm, giữ mỗi nhóm ở cùng một phía khi chia tập ngoài và kiểm định chéo.
+
+| Phần | Khách | Rời bỏ | Mục đích |
+|---|---:|---:|---|
+| Train | 3.378 | 568 | So sánh 37 cấu hình theo AP trung bình của 5 fold phân tầng theo nhóm |
+| Hiệu chỉnh | 564 | 96 | Học sigmoid cho xác suất |
+| Validation | 562 | 94 | Chọn ngưỡng F1 trên điểm đã hiệu chỉnh |
+| Test | 1.126 | 190 | Đánh giá cấu hình đã khóa |
+
+Dùng seed 42. So sánh Logistic Regression (3 cấu hình), Random Forest (12), Gradient Boosting (4), XGBoost (12) và Extra Trees (6). AP là Average Precision. Mô hình đứng đầu có AP trung bình trên train 79,80% và độ lệch chuẩn giữa fold 4,45 điểm phần trăm. Khóa Random Forest 300 cây, max_features=sqrt và min_samples_leaf=1. Chọn điểm cắt 0,25337 theo F1 validation, áp dụng với độ chính xác đầy đủ.
+
+## Kết quả test nội bộ
+
+| Chỉ số | Giá trị |
+|---|---:|
+| Precision | 77,66% |
+| Recall | 80,53% |
+| F1 | 79,07% |
+| AP | 85,87% |
+| ROC-AUC | 93,54% |
+| Accuracy | 92,81% |
+| Precision@100 | 95% |
+
+153 ca đúng, 44 báo nhầm, 37 bỏ sót, 892 âm đúng. Trong Top 100 có 95/190 ca rời bỏ. Đây là số phát hiện, chưa đo số giữ chân nhờ liên hệ. Brier trước và sau hiệu chỉnh lần lượt là 0,05874 và 0,05491. Khoảng 95% của F1 xấp xỉ 71,81% đến 85,39% khi lấy mẫu lại theo nhóm 1.000 lần trên test, giữ nguyên mô hình. Đây là ước lượng có điều kiện. Bộ test từng được xem ở phiên bản trước. Chưa thể kết luận cải thiện nhỏ có ý nghĩa thống kê, hay kết quả sẽ lặp lại ở kỳ tương lai. Tệp gốc không có ngày chốt để xác nhận mọi biến đều xuất hiện trước nhãn, đặc biệt Complain. Giới hạn kết luận ở nghiên cứu hồi cứu trên một nguồn.
+
+## Sử dụng
+
+- Tổng quan và Ngân sách dùng validation. K là giới hạn liên hệ. Giá trị giữ thêm và chi phí chỉ là giả định mô phỏng.
+- Dữ liệu, Biến đầu vào và Kiểm định giải thích nguồn, cách chia, phân phối điểm, hệ số và kết quả từng fold.
+- Huấn luyện thử trong phiên chỉ báo cáo validation và không chấm test. Khôi phục mô hình chính thức để xem điểm test tại Đánh giá. Thanh trượt chỉ đổi chỉ số validation.
+- Dự đoán nhận CSV hoặc XLSX tối đa 25 MB, 50.000 dòng và 150 cột. Cần mã duy nhất và các biến tương thích. Không tải thông tin nhạy cảm lên dịch vụ công khai. SHAP giải thích điểm trước hiệu chỉnh.
+
+## Chạy cục bộ và tái lập
+
+Dùng Python 3.12, khuyến nghị môi trường ảo. Trên Windows có thể chạy run.bat. Lần đầu cần kết nối Internet. Nếu Kaggle gián đoạn, đặt bản Excel nguyên gốc tại data/ecommerce.xlsx.
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
 python -m pip install -r requirements.txt
-python core.py
-python -m pytest -q
 python -m streamlit run app.py
 ```
 
-Có thể dùng Docker với `docker build -t churnguard .` và `docker run --rm -p 127.0.0.1:8501:8501 churnguard`. Khi triển khai trên Streamlit Community Cloud, chọn nhánh main, app.py và Python 3.12. Ứng dụng học lại cấu hình mẫu khi khởi động và giữ trong bộ nhớ. Không đặt ứng dụng chứa dữ liệu nhạy cảm lên máy chủ công khai.
-
-## Thử trong 3 phút
-
-1. **Tổng quan** — Lọc nhóm khách hàng, kéo thanh số khách hoặc chọn mục tiêu phát hiện để tính ngược số khách cần liên hệ. Quan sát phân bố điểm rủi ro và chọn mức 50, 100 hoặc 200. Quan sát số ca tìm được trong lịch sử và đường tích lũy so với ngẫu nhiên. Di chuột trên vòng 3D để xoay, bấm để dừng. Chọn một dòng để xem SHAP. Hình 3D chỉ trang trí.
-2. **Dữ liệu** — Tải CSV UTF-8 hoặc chọn sheet trong XLSX. Chọn nhãn, mã và giá trị rời bỏ. Trong bản IBM, chọn Churn, customerID và Yes. Xác nhận dữ liệu trước khi chuyển trang.
-3. **Chọn biến** — Kiểm tra biến bị chặn và tương quan. Loại thông tin phát sinh sau mốc dự báo, kể cả biến có tên vô hại. Lưu lựa chọn.
-4. **Huấn luyện** — Chọn thuật toán và F1, F2 hoặc F0.5. Chỉ xác nhận khi đã rà soát biến. Có thể tải pipeline, báo cáo và xem lịch sử của phiên hiện tại.
-5. **Đánh giá** — Thanh ngưỡng thay đổi ma trận nhầm lẫn trên validation. Test giữ ngưỡng đã khóa. Tránh chọn mô hình theo kết quả test sau nhiều lần thử.
-6. **Dự đoán** — Tải tệp ví dụ hoặc nhập tệp mới đủ mã và các biến đã chọn. Chọn ngày chốt, K và xuất CSV. Cờ alert theo ngưỡng độc lập với thứ hạng Top K. Kiểm tra ô thiếu và khoảng cách phân phối TV. Chọn mã để xem SHAP.
-7. **Khách hàng** — Mô phỏng đổi một biến của khách trong validation. Hiệu số điểm là phản ứng của mô hình, chưa đo hiệu quả thực của một chiến dịch.
-
-## Dữ liệu và đánh giá
-
-Nguồn [IBM Telco](https://github.com/IBM/telco-customer-churn-on-icp4d/blob/master/data/Telco-Customer-Churn.csv), cùng chủ đề với [Kaggle Telco](https://www.kaggle.com/datasets/blastchar/telco-customer-churn). Chương trình tự tải từ IBM, kiểm tra SHA-256 trong core.py. Dữ liệu, tệp người dùng và mô hình chứa dữ liệu thô không đưa lên GitHub. Xóa data/telco.csv để tải lại. Không mở tệp joblib không rõ nguồn.
-
-## ChurnGuard v3 · kiểm định
-
-- Chọn **Thương mại điện tử → Nạp dữ liệu Kaggle và kích hoạt mô hình** để dùng [bộ gốc](https://www.kaggle.com/datasets/ankitverma2010/ecommerce-customer-churn-analysis-and-prediction). Nếu dịch vụ nguồn gián đoạn, đặt tệp E Commerce Dataset.xlsx nguyên bản tại data/ecommerce.xlsx khi chạy cục bộ. Kiểm tra SHA-256 trước khi đọc. Phân nhóm theo số ngày từ lần mua cuối và số đơn, chưa kiểm định tác động giữ chân.
-- **Kiểm định** hiển thị nhóm trùng, số ca mỗi fold, AP trung bình, SD, hiệu chỉnh, SHAP và hệ số Logistic cho biến số (SHAP từng khách ở Khách hàng, Dự đoán hoặc Kiểm tra ngoài). Độ lệch chuẩn mô tả dao động giữa các fold. Không diễn giải là khoảng tin cậy.
-- **Ngân sách** quét ngưỡng trên validation, tối đa hóa lợi ích ròng giả định dưới trần chi, giữ cả nhóm bằng điểm và xét phương án không liên hệ. Giá trị minh họa cần thay bằng chi phí và hiệu quả từ thử nghiệm đối chứng. Không dùng để ước lượng quan hệ nhân quả.
-- **Kiểm tra ngoài** nhận CSV/XLSX có hoặc không có nhãn. Khi dùng mô hình thương mại điện tử có thể bật bộ [Suraj Bhandari](https://www.kaggle.com/datasets/surajbhandari527/ecommerce-churn-data-for-churn-prediction-models) hoặc tải lên CSV gốc. Từ 10.205 dòng, bỏ toàn bộ mã lặp hoặc thiếu còn 5.434. Gợi ý thận trọng nếu biến bị thiếu toàn bộ, mã trùng nguồn hoặc phân phối biến thay đổi. Kiểm tra đơn vị, cửa sổ thời gian và lớp dương. Tệp thử giả lập đã được xem nhiều lần, không phải bằng chứng xác nhận độc lập. Báo cáo transfer*.json cố định cấu hình từ seed 42 và học lại trên 5 lần chia của bộ gốc. Không tối ưu trên nhãn ngoài.
-
-### Quy trình
-
-Chọn trước biến theo tên và kiểm tra thống kê trên train của tập biến đã chọn. Mã và nhãn không đi vào pipeline. Mỗi khách có một dòng, tối thiểu 15 dòng mỗi lớp, cần đủ số nhóm để mỗi phần có hai nhãn. Dữ liệu tải lên có thể chứa biến đại diện hoặc biến sau kết quả mà kiểm tra tự động không phát hiện. Không dùng để ra quyết định thực tế khi chưa xác nhận mốc thu thập.
-
-Gom hồ sơ trùng đặc trưng. Với ít nhất 6 biến, tìm thêm cặp khớp mọi biến trừ một giá trị số sai khác tối đa 0,1% theo thang tối thiểu 1. Riêng quy luật Kaggle dùng chênh mã 2.815, chênh một thiết bị, chênh 25 đơn vị hoàn tiền và ba thuộc tính trùng. Các liên kết được nối bắc cầu, không dựa vào Churn. Đây là quy tắc phát hiện, không chứng minh cùng danh tính.
-
-Phân tầng theo nhóm khoảng 60/10/10/20 cho train, hiệu chỉnh, validation, test. Tại Chọn biến có thể khai báo ngày chốt YYYY-MM-DD và số ngày theo dõi. Khi đó dùng các khoảng tăng dần, loại quan sát ở khoảng trước nếu nhãn chưa đủ thời gian hoặc trùng nhóm với khoảng sau. Năm lượt kiểm định tiến dần theo thời gian, cũng loại giao nhóm và chừa khoảng trống nhãn. Cần tự bảo đảm nhãn cuối đã quan sát đủ. Hai mẫu có sẵn thiếu ngày chốt nên chỉ kiểm định hồi cứu.
-
-Trong train, so sánh tối đa 17 cấu hình của 4 họ bằng AP trung bình 5 lượt. Điền thiếu, chuẩn hóa và one-hot học trong từng lượt. Học lại cấu hình thắng trên train, hiệu chỉnh sigmoid trên tập riêng khi có ít nhất 10 mẫu mỗi lớp và hệ số dương. Kiểm tra Brier và ECE 10 khoảng. Hiệu chỉnh có thể làm điểm xấu hơn. Chọn ngưỡng F-beta trên validation, báo cáo test với ngưỡng khóa. Thử nhiều cấu hình sau khi đã xem điểm test làm mất tính độc lập. Cần kiểm tra cuối trên lô mới đã khóa. SHAP giải thích điểm trước hiệu chỉnh.
-
-### Tái lập
-
-Ứng dụng mẫu dùng cấu hình đã lưu trong JSON và học lại từ dữ liệu đã xác minh để giảm thời gian khởi động. Huấn luyện tùy chỉnh chạy toàn bộ lưới đã chọn. Để tạo lại các báo cáo theo thứ tự, chạy trong môi trường đã cài requirements.txt.
+Ứng dụng dùng cấu hình chọn trước trong reports/ecommerce.json rồi học lại mô hình trên phần train đúng phiên bản. Để chạy đầy đủ lưới và kiểm thử, dùng các lệnh sau trong thư mục dự án.
 
 ```bash
-python core.py
 python ecommerce.py
-python portable.py
-python external.py
-python external.py --portable
 python -m pytest -q
 ```
 
-Chỉ tải các tệp tổng hợp lên GitHub. Cần giữ core.py, validation.py và đúng phiên bản thư viện để đọc pipeline xuất từ ứng dụng. Không mở joblib từ nguồn không tin cậy.
+Mô hình và dữ liệu thô không được đưa lên GitHub. Chỉ mở joblib từ nguồn tin cậy và giữ đúng môi trường cùng các mô-đun khi tái sử dụng. Khi triển khai trên Streamlit chọn nhánh main, app.py.

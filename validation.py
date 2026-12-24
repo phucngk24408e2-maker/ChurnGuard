@@ -267,3 +267,26 @@ def chronological(x, y, ids, dates, horizon, metadata=None):
         fold_positives=[int(y.iloc[tr[j]].sum()) for _, j in folds],
     )
     return *pieces, folds, info
+
+
+def intervals(y, p, t, groups, draws=1000):
+    """Conditional percentile intervals. Resample whole groups of test rows."""
+    y = np.asarray(y)
+    _, g = np.unique(groups, return_inverse=True)
+    count = g.max() + 1
+    rng = np.random.default_rng(42)
+    hit = p >= t
+    counts = np.stack(
+        [
+            np.bincount(g, weights=mask, minlength=count)
+            for mask in (hit & (y == 1), hit & (y == 0), ~hit & (y == 1))
+        ],
+        axis=1,
+    )
+    tp, fp, fn = counts[rng.integers(0, count, size=(draws, count))].sum(axis=1).T
+    vals = {
+        "Precision": tp / np.maximum(1, tp + fp),
+        "Recall": tp / np.maximum(1, tp + fn),
+        "F1": 2 * tp / np.maximum(1, 2 * tp + fp + fn),
+    }
+    return {name: np.quantile(v, [0.025, 0.975]).tolist() for name, v in vals.items()}

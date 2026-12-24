@@ -10,9 +10,7 @@ from sklearn.metrics import precision_recall_curve, roc_curve
 
 import core as cg
 import ecommerce as ec
-import external
-import portable
-from validation import chronological, partition, policy
+from validation import policy
 
 st.set_page_config(page_title="ChurnGuard", layout="wide", page_icon="🛡️")
 st.html("""<style>
@@ -36,7 +34,6 @@ st.html("""<style>
 [data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(8) label:before{content:'storefront'}
 [data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(9) label:before{content:'fact_check'}
 [data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(10) label:before{content:'savings'}
-[data-testid="stSidebar"] [role="radiogroup"] >div:nth-child(11) label:before{content:'compare_arrows'}
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p{font-size:11px;font-weight:700;letter-spacing:1.6px;color:#9dbbc3}
 [data-testid="stSidebar"] [data-testid="stWidgetLabel"]{margin:20px 0 10px 10px}
 [data-testid="stMain"] [data-testid="stMetric"],.st-key-listing,.st-key-detail{background:white;border-radius:18px;border:1px solid #dfe9e9;padding:18px}
@@ -48,9 +45,9 @@ h1,h2,h3{letter-spacing:-.035em}
 S = st.session_state
 
 
-@st.cache_resource(show_spinner="Đang chuẩn bị mô hình IBM Telco…")
+@st.cache_resource(show_spinner="Đang chuẩn bị mô hình E-Commerce…")
 def starter():
-    return cg.demo(fast=True)
+    return ec.train(fast=True)
 
 
 def read(f):
@@ -112,7 +109,11 @@ def explain(row):
     st.plotly_chart(fig, width="stretch")
     st.caption(
         "SHAP trước hiệu chỉnh • Dương tăng điểm, âm giảm điểm. Đơn vị "
-        + ("xác suất" if r["winner"] == "Random Forest" else "log-odds")
+        + (
+            "xác suất"
+            if r["winner"] in ("Random Forest", "Extra Trees")
+            else "log-odds"
+        )
         + ". Đây là đóng góp của mô hình, không chứng minh quan hệ nhân quả."
     )
 
@@ -151,29 +152,17 @@ def overview():
         st.subheader(f"Danh sách ưu tiên · {k} khách")
         st.caption(f"{groupname}  /  Chọn một dòng để xem lý do xếp hạng.")
         cols = [b["key"]] + [
-            c
-            for c in ["Contract", "MonthlyCharges", "OrderCount", "DaySinceLastOrder"]
-            if c in b["train"]
+            c for c in ["OrderCount", "DaySinceLastOrder"] if c in b["train"]
         ]
         table = b["val"][cols].iloc[ranked].reset_index(drop=True)
         table["Điểm rủi ro (%)"] = np.round(p[ranked] * 100, 1)
         disp = table.rename(
             columns={
                 b["key"]: "Mã khách",
-                "Contract": "Hợp đồng",
-                "MonthlyCharges": "Phí tháng ($)",
                 "OrderCount": "Số đơn",
                 "DaySinceLastOrder": "Ngày từ đơn cuối",
             }
         )
-        if "Hợp đồng" in disp:
-            disp["Hợp đồng"] = disp["Hợp đồng"].replace(
-                {
-                    "Month-to-month": "Theo tháng",
-                    "One year": "1 năm",
-                    "Two year": "2 năm",
-                }
-            )
         event = st.dataframe(
             disp,
             key=f"q{b['version']}_{group}_{k}",
@@ -200,131 +189,75 @@ def overview():
 
 
 def dataset():
-    st.title("Dữ liệu huấn luyện")
-    st.caption(
-        "Một dòng mỗi khách hàng, nhãn nhị phân. Chỉ dùng dữ liệu đã có tại thời điểm dự báo."
+    st.title("Nguồn dữ liệu")
+    st.link_button(
+        "Ankit Verma · E-Commerce Customer Churn trên Kaggle",
+        "https://www.kaggle.com/datasets/ankitverma2010/ecommerce-customer-churn-analysis-and-prediction",
     )
-    f = st.file_uploader("Chọn CSV UTF-8 hoặc Excel", type=["csv", "xlsx"])
-    d = read(f) if f else cg.sample()
-    if {"PreferredLoginDevice", "PreferedOrderCat", "CashbackAmount"} <= set(d):
-        d = ec.prepare(d)
-    for col, label, v in zip(
-        st.columns(4),
-        ["Số dòng", "Số cột", "Ô thiếu", "Dòng trùng"],
-        [len(d), len(d.columns), d.isna().sum().sum(), d.duplicated().sum()],
-    ):
-        col.metric(label, int(v))
-    st.dataframe(d.head(50), hide_index=True)
-    cols = list(d)
-    a, c, e = st.columns(3)
-    target = a.selectbox(
-        "Nhãn",
-        cols,
-        index=next(
-            (
-                i
-                for i, n in enumerate(cols)
-                if n.lower() in ["churn", "exited", "attrition", "churned"]
-            ),
-            len(cols) - 1,
+    st.write(
+        "Một tệp E Commerce Dataset.xlsx · trang E Comm · một dòng mỗi khách. Tất cả các bước học, hiệu chỉnh, chọn ngưỡng và đánh giá đều dùng nguồn này."
+    )
+    labels = ["Huấn luyện", "Hiệu chỉnh", "Chọn ngưỡng", "Kiểm tra"]
+    for col, label, n in zip(st.columns(4), labels, r["sizes"]):
+        col.metric(label, f"{n:,}")
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Tập": labels,
+                "Số khách": r["sizes"],
+                "Rời bỏ": r["positives"],
+                "Ở lại": np.subtract(r["sizes"], r["positives"]),
+                "Tỷ lệ rời bỏ (%)": np.round(
+                    100 * np.divide(r["positives"], r["sizes"]), 2
+                ),
+            }
         ),
+        hide_index=True,
     )
-    key = c.selectbox(
-        "Mã khách hàng",
-        cols,
-        index=next((i for i, n in enumerate(cols) if n.lower().endswith("id")), 0),
+    st.success(
+        f"Đã xác minh tệp · {r['quality']['groups']:,} nhóm · {r['quality']['overlap']} nhóm giao nhau."
     )
-    vals = d[target].dropna().unique().tolist()
-    if len(vals) != 2:
-        st.warning("Hãy chọn nhãn có đúng hai giá trị.")
-        return
-    pos = e.selectbox(
-        "Giá trị rời bỏ",
-        vals,
-        index=next(
-            (
-                i
-                for i, n in enumerate(vals)
-                if str(n).lower() in ["yes", "1", "true", "1.0"]
-            ),
-            0,
-        ),
-    )
-    if st.button("Kiểm tra và dùng dữ liệu", type="primary"):
-        clean, _ = cg.validate(d, target, key, pos)
-        S.source = (clean, target, key, pos, f.name if f else "IBM Telco")
-        S.features = cg.schema(clean, target, key)
-        S.cutoff = None
-        S.pop("studio", None)
-        st.success(
-            "Đã chuẩn bị dữ liệu. Mở Chọn biến để xác nhận. Mô hình hiện tại được giữ đến khi huấn luyện xong."
-        )
+    st.caption("Mã SHA-256 của tệp đã kiểm tra")
+    st.code(ec.DIGEST, language=None)
+    st.subheader("Xem trước dữ liệu huấn luyện")
+    st.dataframe(b["train"].head(50), hide_index=True)
 
 
 def studio():
-    st.title("Chọn biến")
-    d, target, key, pos, label = S.source
+    st.title("Biến đầu vào")
+    dt = b["train"]
     st.caption(
-        label + " · Khóa danh sách biến trước khi tính thống kê trên tập huấn luyện."
+        "Khóa 15 biến trước kiểm định để giữ cùng cách chia cho mọi thuật toán. Loại CustomerID, Churn, Gender, MaritalStatus và NumberOfAddress khỏi đầu vào."
     )
-    choices = cg.schema(d, target, key)
-    st.write("Cột được loại theo tên, mã hoặc nhãn", [c for c in d if c not in choices])
-    date = st.selectbox(
-        "Ngày chốt từng hồ sơ · để trống khi dữ liệu không có mốc thời gian",
-        [None] + [col for col in d if col not in (target, key)],
-        index=0,
-        format_func=lambda q: q or "Chia theo nhóm",
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Biến": list(dt),
+                "Kiểu": [
+                    "Số" if pd.api.types.is_numeric_dtype(dt[k]) else "Phân loại"
+                    for k in dt
+                ],
+                "Ô thiếu": dt.isna().sum().to_numpy(),
+                "Giá trị riêng": dt.nunique().to_numpy(),
+            }
+        ),
+        hide_index=True,
     )
-    horizon = st.number_input(
-        "Cửa sổ xác định rời bỏ (ngày)", 1, 3650, 30, disabled=date is None
+    st.caption(
+        "Thống kê chỉ trên train. Cần xác nhận thời điểm ghi nhận Complain và các biến hành vi trước khi áp dụng dự báo thực."
     )
-    features = st.multiselect(
-        "Biến đưa vào mô hình",
-        [c for c in choices if c != date],
-        default=[c for c in S.features if c != date],
-        key="studio",
-    )
-    if st.button("Lưu lựa chọn", disabled=not features):
-        S.features = features
-        S.cutoff = (date, horizon)
-        st.success("Đã lưu. Mở Huấn luyện để chạy.")
-    if (
-        S.features
-        and features == S.features
-        and (date, horizon) == (S.get("cutoff") or (None, 30))
-    ):
-        _, yy = cg.validate(d, target, key, pos)
-        args = d[features], yy, d[key]
-        tr, ca, va, te, _, q = (
-            chronological(
-                *args, d[date], horizon, metadata=d.drop(columns=[target, key])
-            )
-            if date
-            else partition(*args, metadata=d.drop(columns=[target, key]))
-        )
-        st.write(
-            f"{q['groups']:,} nhóm · {q['duplicates']} hồ sơ trùng · {q['pairs']} cặp biến đổi · {q['near']} liên kết gần trùng · {q['overlap']} nhóm giao nhau"
-        )
-        dt = d.loc[tr, features]
-        st.dataframe(
-            pd.DataFrame(
-                {
-                    "Nhận xét": pd.Series(cg.advice(dt, target, key)),
-                    "Thiếu": dt.isna().sum(),
-                    "Giá trị riêng": dt.nunique(),
-                }
-            )
-        )
-        st.caption(
-            "Thống kê chỉ dùng train của lựa chọn hiện tại. Thay đổi biến có thể đổi cách chia. Khóa thiết kế trước kiểm định cuối."
-        )
+    with st.expander("Tương quan Pearson · biến số"):
+        st.dataframe(dt.select_dtypes("number").corr().round(2))
 
 
 def training():
     st.title("Huấn luyện")
-    d, target, key, pos, label = S.source
-    st.write(f"{label} · {len(S.features)} biến · {target} = {pos}")
-    st.write(", ".join(S.features))
+    st.caption(
+        "E-Commerce · 15 biến · Churn = 1. Thử nghiệm trong phiên chỉ dùng train, hiệu chỉnh và validation. Test được giữ cho cấu hình chính thức."
+    )
+    if r["test"] is None and st.button("Khôi phục mô hình chính thức"):
+        S.bundle = starter()
+        st.rerun()
     alg = st.multiselect("Thuật toán", cg.NAMES, default=cg.NAMES)
     beta = st.selectbox(
         "Mục tiêu chọn ngưỡng",
@@ -336,38 +269,32 @@ def training():
         }[t],
     )
     st.info(
-        "Khoảng 60% học · 10% hiệu chỉnh · 10% chọn ngưỡng · 20% kiểm tra. Tối đa 17 cấu hình. Chọn theo AP trung bình 5 lượt trên train."
+        "Khoảng 60% học · 10% hiệu chỉnh · 10% chọn ngưỡng · 20% kiểm tra. Tối đa 37 cấu hình. Chọn theo AP trung bình 5 lượt trên train."
     )
-    date, horizon = S.get("cutoff") or (None, 30)
-    st.caption(
-        f"Chia theo {date} · chờ {horizon} ngày"
-        if date
-        else "Chia theo nhóm hồ sơ · chưa kiểm định theo thời gian"
+    ok = st.checkbox(
+        "Tôi hiểu đây là kiểm định hồi cứu, chưa xác nhận thời điểm phát sinh từng biến."
     )
-    ok = st.checkbox("Tôi đã loại các biến chỉ xuất hiện sau khi khách rời bỏ.")
     if st.button(
-        "Huấn luyện và đánh giá",
+        "Huấn luyện và kiểm tra trên validation",
         type="primary",
-        disabled=not (ok and alg and S.features),
+        disabled=not (ok and alg),
     ):
         status = st.empty()
         bundle = cg.fit(
-            d,
-            target,
-            key,
-            pos,
-            S.features,
+            ec.prepare(ec.load()),
+            "Churn",
+            "CustomerID",
+            1,
+            ec.FEATURES.copy(),
             alg,
             beta,
             lambda name: status.info("Đang chạy " + name),
-            date_col=date,
-            horizon=horizon,
+            final=False,
         )
         S.bundle = bundle
-        S.active = label
         S.history.append(
             dict(
-                data=label,
+                data=S.active,
                 version=bundle["version"],
                 winner=bundle["report"]["winner"],
                 AP=bundle["report"]["validation"]["AP"],
@@ -390,6 +317,9 @@ def training():
 
 def evaluate():
     st.title("Đánh giá mô hình")
+    st.caption(
+        "Bảng xếp hạng theo AP kiểm định chéo trên train. Thanh trượt chỉ tác động đến validation."
+    )
     st.dataframe(board(r["leaderboard"]), hide_index=True)
     th = st.slider(
         "Thử ngưỡng trên validation",
@@ -416,11 +346,37 @@ def evaluate():
     with z:
         pr, rc, _ = precision_recall_curve(y, p)
         chart(rc, pr, "Precision–Recall · Recall / Precision")
-    st.subheader("Test giữ riêng trong lượt huấn luyện")
+    if r["test"] is None:
+        st.info(
+            "Đây là thử nghiệm trên validation. Khôi phục mô hình chính thức trong Huấn luyện để xem báo cáo test."
+        )
+        return
+    st.subheader("Kết quả kiểm tra · mô hình chính thức")
+    for col, k in zip(st.columns(4), ["F1", "AP", "AUC", "Accuracy"]):
+        col.metric(k + " · test", f"{r['test'][k]:.2%}")
+
     st.caption(
         f"Ngưỡng đã khóa {r['threshold']:.4f} • không đổi theo thanh trượt. Không dùng test để chọn lại mô hình."
     )
     st.dataframe(pd.DataFrame([r["test"]]), hide_index=True)
+    st.subheader("Độ bất định trên test")
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Chỉ số": key,
+                    "Ước lượng": f"{r['test'][key]:.2%}",
+                    "Cận dưới": f"{lo:.2%}",
+                    "Cận trên": f"{hi:.2%}",
+                }
+                for key, (lo, hi) in r["test_intervals"].items()
+            ]
+        ),
+        hide_index=True,
+    )
+    st.caption(
+        "Khoảng 95% từ 1.000 lần lấy mẫu lại theo nhóm khách trên test, giữ nguyên mô hình và ngưỡng. Không đo biến động do huấn luyện lại hay thay đổi thời gian."
+    )
 
 
 def customer():
@@ -465,7 +421,7 @@ def customer():
 def predict():
     st.title("Chấm điểm khách hàng")
     st.caption(
-        "Chấm điểm theo phiên bản đang dùng. Mở Kiểm tra ngoài để đối chiếu nhãn hoặc xử lý thiếu cột."
+        "Tệp tải lên chỉ dùng để chấm điểm trong phiên. Dữ liệu huấn luyện, test và các chỉ số được giữ nguyên."
     )
     key = b["key"]
     preview = b["val"][[key] + list(b["train"])].iloc[:120].copy()
@@ -476,15 +432,12 @@ def predict():
         st.info("Đang minh họa với 120 dòng validation đã ẩn nhãn.")
     if key not in d or d[key].isna().any() or d[key].duplicated().any():
         raise ValueError("Cần cột mã duy nhất " + key)
-    if S.active == "Kaggle E-Commerce":
-        d = ec.prepare(d)
+    d = ec.prepare(d)
     x = cg.align(b, d)
     empty = x.columns[x.isna().all()].tolist()
     if f and empty:
-        st.warning(
-            "Cột trống toàn bộ · "
-            + ", ".join(empty)
-            + ". Dùng Kiểm tra ngoài để thẩm định. Điểm ở đây dựa trên giá trị điền từ train."
+        raise ValueError(
+            "Cần bổ sung dữ liệu cho cột trống toàn bộ · " + ", ".join(empty)
         )
     dt = st.date_input("Ngày chốt dữ liệu")
     k = st.number_input("Số khách cần liên hệ", 1, len(x), min(100, len(x)))
@@ -514,11 +467,6 @@ def predict():
         st.dataframe(cg.drift(b, x), hide_index=True)
 
 
-@st.cache_resource(show_spinner="Đang chuẩn bị mô hình thương mại điện tử…")
-def commerce_model():
-    return ec.train(fast=True)
-
-
 def commerce():
     st.title("Thương mại điện tử")
     st.caption("Nghiên cứu IRM · Kaggle E-Commerce Customer Churn · Dữ liệu lịch sử")
@@ -533,40 +481,7 @@ def commerce():
     st.info(
         f"Thử nghiệm giữ tất cả khách và gom {audit['profiles']} hồ sơ phân biệt thành {summary['quality']['groups']} nhóm, gồm {summary['quality']['pairs']} cặp biến đổi. Hai người khác nhau có thể có cùng hành vi. Kết quả chỉ mang tính tham khảo."
     )
-    st.caption("Kết quả thử nghiệm đã lưu • " + summary["winner"] + " • test")
-    st.dataframe(pd.DataFrame([summary["test"]]), hide_index=True)
-    if st.button("Nạp dữ liệu Kaggle và kích hoạt mô hình", type="primary"):
-        try:
-            raw = ec.load()
-            model = commerce_model()
-        except Exception as e:
-            st.error(
-                "Không nạp được bản Kaggle. Có thể tải Excel thủ công theo README. "
-                + str(e)
-            )
-            return
-        S.bundle = model
-        S.active = "Kaggle E-Commerce"
-        S.source = (ec.prepare(raw), "Churn", "CustomerID", 1, S.active)
-        S.features = model["report"]["features"].copy()
-        S.cutoff = None
-        S.pop("studio", None)
-        S.history.append(
-            dict(
-                data=S.active,
-                version=model["version"],
-                winner=model["report"]["winner"],
-                AP=model["report"]["validation"]["AP"],
-            )
-        )
-        st.rerun()
-    if S.active != "Kaggle E-Commerce":
-        st.caption(
-            "Nạp mô hình để xem phân nhóm và danh sách chăm sóc. Thao tác này sẽ thay mô hình đang dùng trong phiên."
-        )
-        return
-    st.success("Đang dùng mô hình Kaggle trên toàn bộ dashboard.")
-    raw = ec.load()
+    raw = ec.prepare(ec.load())
     st.subheader("Tỷ lệ rời bỏ theo nhóm trên dữ liệu gốc")
     group = st.selectbox(
         "Phân tích theo",
@@ -593,14 +508,6 @@ def commerce():
         t = t[t.group == filt]
     st.dataframe(t.head(100), hide_index=True)
     export(t.head(100), "Xuất kế hoạch ưu tiên")
-    if st.button("Quay lại IBM Telco"):
-        S.bundle = starter()
-        S.active = "IBM Telco"
-        S.source = (cg.sample(), "Churn", "customerID", "Yes", S.active)
-        S.features = S.bundle["report"]["features"].copy()
-        S.cutoff = None
-        S.pop("studio", None)
-        st.rerun()
 
 
 def board(rows):
@@ -646,7 +553,7 @@ def audit_page():
     cols = st.columns(2)
     for col, k in zip(cols, ["Brier", "ECE"]):
         col.metric(
-            k + " · test",
+            k + " · " + r["calibration_split"],
             f"{c['final'][k]:.4f}",
             f"{c['final'][k] - c['raw'][k]:+.4f} so với gốc",
             delta_color="inverse",
@@ -693,7 +600,7 @@ def audit_page():
         board(r["grid"]).sort_values("CV_AP", ascending=False), hide_index=True
     )
     st.write(
-        "Logistic Regression học log-odds tuyến tính. Random Forest lấy trung bình các cây. Gradient Boosting và XGBoost thêm cây tuần tự để giảm sai số. AP đánh giá thứ hạng khi lớp rời bỏ hiếm."
+        "Logistic Regression học log-odds tuyến tính. Random Forest lấy trung bình các cây. Extra Trees thử ngưỡng tách ngẫu nhiên. Gradient Boosting và XGBoost thêm cây tuần tự để giảm sai số. AP đánh giá thứ hạng khi lớp rời bỏ hiếm."
     )
     st.write(
         f"Ngưỡng {r['threshold']:.5f} tối đa hóa F{r['beta']} trên validation. F2 ưu tiên recall, F0.5 ưu tiên precision. Top K là giới hạn số người liên hệ."
@@ -752,164 +659,15 @@ def budget_page():
         export(result.sort_values("risk", ascending=False), "Tải danh sách mô phỏng")
 
 
-@st.cache_resource(show_spinner="Đang học lại trên 11 biến từ dữ liệu gốc…")
-def reduced_model():
-    return portable.train(fast=True)
-
-
-@st.cache_data(show_spinner="Đang kiểm tra bản Kaggle…")
-def outside_sample():
-    return external.example()
-
-
-def transfer_page():
-    st.title("Kiểm tra ngoài")
-    commerce = S.active == "Kaggle E-Commerce"
-    st.caption(
-        "Chấm toàn bộ tệp bằng mô hình đã khóa. Cột nhãn chỉ dùng để đối chiếu sau dự báo."
-    )
-    model = b
-    source = None
-    if commerce:
-        with st.expander("Độ ổn định khi chuyển bộ · 5 lần chia"):
-            st.caption(
-                "Kết quả đã lưu của hai cấu hình mẫu cố định trên cùng bộ giả lập. Hiệu chỉnh và chọn ngưỡng lại bằng dữ liệu gốc ở mỗi lần. Không chọn seed theo kết quả ngoài."
-            )
-            tests = []
-            for file, kind in [
-                ("transfer", "15 biến · điền thiếu"),
-                ("transfer11", "11 biến chung"),
-            ]:
-                for run in json.loads(
-                    (cg.ROOT / ("reports/" + file + ".json")).read_text()
-                )["runs"]:
-                    tests.append(
-                        {
-                            "Mẫu": kind,
-                            "Seed": run["seed"],
-                            "F1 nội bộ": run["internal"]["F1"],
-                            "F1 ngoài": run["external"]["F1"],
-                            "AP ngoài": run["external"]["AP"],
-                        }
-                    )
-            st.dataframe(pd.DataFrame(tests), hide_index=True)
-        if st.toggle("Thử mô hình 11 biến chung · học trên bộ gốc"):
-            model = reduced_model()
-        if st.toggle("Dùng bộ Kaggle giả lập của Suraj Bhandari"):
-            try:
-                source = outside_sample()
-            except (OSError, ValueError) as err:
-                st.warning(
-                    "Chưa tải được tệp mẫu. Có thể tải CSV lên thủ công. " + str(err)
-                )
-    else:
-        st.info(
-            "Mở Thương mại điện tử và kích hoạt mô hình Kaggle để thử bộ 5.434 khách."
-        )
-    if source is None:
-        upload = st.file_uploader(
-            "Dữ liệu ngoài · CSV hoặc Excel",
-            type=["csv", "xlsx"],
-            key="outside" + model["version"],
-        )
-        if not upload:
-            st.write(
-                "Cần mã",
-                model["key"],
-                "· Nhãn tùy chọn",
-                model["target"],
-                "· Lớp dương",
-                model["pos"],
-            )
-            st.write(list(model["train"]))
-            return
-        source = read(upload)
-    d, missing, removed = external.prepare(model, source, commerce)
-    ref = model["train"]
-    st.caption(
-        f"{model['report']['winner']} · {model['version']} · {len(d):,} dòng được giữ · loại {removed:,} dòng thiếu mã hoặc có mã lặp"
-    )
-    st.write("Đối chiếu biến sau chuẩn hóa")
-    if commerce:
-        st.caption(
-            "Chuẩn hóa tên giờ dùng ứng dụng và số thiết bị. Quy đổi Desktop sang Computer, Mobile sang Mobile Phone. Kiểm tra cùng định nghĩa trước khi sử dụng."
-        )
-    st.dataframe(
-        pd.DataFrame(
-            [
-                dict(
-                    feature=c,
-                    missing=float(d[c].isna().mean()),
-                    status="Thiếu toàn bộ" if c in missing else "Có dữ liệu",
-                )
-                for c in ref
-            ]
-        ),
-        hide_index=True,
-        height=190,
-    )
-    if missing:
-        st.warning(
-            "Thiếu toàn bộ "
-            + ", ".join(missing)
-            + ". Dùng giá trị điền từ train có thể gây sai lệch lớn."
-        )
-        if not st.checkbox(
-            "Tiếp tục thử nghiệm với giá trị điền từ train",
-            key="allow" + model["version"],
-        ):
-            return
-    x = cg.align(model, d)
-    shifts = cg.drift(model, x)
-    overlap = int(d[model["key"]].astype(str).isin(model["ids"]).sum())
-    if overlap:
-        st.warning(
-            f"{overlap} mã cũng xuất hiện ở nguồn gốc. Kiểm tra định danh trước khi coi đây là kiểm định ngoài."
-        )
-    if shifts["Độ lệch TV"].max() >= 0.25:
-        st.warning(
-            "Có biến dịch chuyển mạnh (TV ≥ 0,25, mốc cảnh báo minh họa). Cần xác nhận đơn vị, kỳ quan sát và định nghĩa nhãn."
-        )
-    risk = model["model"].predict_proba(x)[:, 1]
-    cut = model["report"]["threshold"]
-    out = d[[model["key"]]].copy()
-    out["score"] = risk
-    out["alert"] = risk >= cut
-    st.subheader(f"{int(out.alert.sum()):,} cảnh báo · ngưỡng {cut:.5f}")
-    target = model["target"]
-    if target in d:
-        metrics = external.evaluate(model, d)
-        out["y"] = external.labels(d[target], model["pos"])
-        for col, k in zip(st.columns(4), ["Precision", "Recall", "F1", "AP"]):
-            col.metric(k, f"{metrics[k]:.2%}")
-        st.dataframe(pd.DataFrame([metrics]), hide_index=True)
-    else:
-        st.info("Tệp không có nhãn " + target + ". Chỉ hiển thị điểm và phân phối.")
-    export(out.sort_values("score", ascending=False), "Tải toàn bộ dự đoán")
-    code = st.selectbox(
-        "Giải thích điểm theo mã",
-        out.sort_values("score", ascending=False)[model["key"]].tolist(),
-    )
-    if st.button("Xem đóng góp SHAP"):
-        factors = cg.local(model, x.loc[out[model["key"]] == code])
-        st.caption(
-            "Đóng góp trước hiệu chỉnh. Số dương tăng điểm, số âm giảm điểm. Đơn vị "
-            + (
-                "xác suất"
-                if model["report"]["winner"] == "Random Forest"
-                else "log-odds"
-            )
-        )
-        st.dataframe(factors.rename("SHAP"))
-    st.subheader("Độ lệch so với train")
-    st.dataframe(shifts, hide_index=True)
-
-
-if S.get("bundle", {}).get("report", {}).get("protocol") != 3:
-    S.bundle = starter()
-    S.active = "IBM Telco"
-    S.source = (cg.sample(), "Churn", "customerID", "Yes", "IBM Telco")
-    S.features = S.bundle["report"]["features"].copy()
+if S.get("bundle", {}).get("report", {}).get("protocol") != 4:
+    try:
+        S.bundle = starter()
+    except Exception as error:
+        st.error("Chưa thể nạp mô hình E-Commerce. " + str(error))
+        if st.button("Thử tải lại"):
+            st.rerun()
+        st.stop()
+    S.active = "Kaggle E-Commerce"
     S.history = [
         dict(
             data=S.active,
@@ -926,7 +684,7 @@ order = np.argsort(-p, kind="stable")
 pages = {
     "Tổng quan": overview,
     "Dữ liệu": dataset,
-    "Chọn biến": studio,
+    "Biến đầu vào": studio,
     "Huấn luyện": training,
     "Đánh giá": evaluate,
     "Dự đoán": predict,
@@ -934,7 +692,6 @@ pages = {
     "Thương mại điện tử": commerce,
     "Kiểm định": audit_page,
     "Ngân sách": budget_page,
-    "Kiểm tra ngoài": transfer_page,
 }
 with st.sidebar:
     st.html(
@@ -944,7 +701,9 @@ with st.sidebar:
     st.divider()
     st.caption("MÔ HÌNH ĐANG DÙNG")
     st.write(r["winner"])
-    st.caption(S.active + " · v3 · " + b["version"])
+    if r["test"] is None:
+        st.caption("Thử nghiệm · validation")
+    st.caption(S.active + " · v4 · " + b["version"])
 try:
     pages[page]()
 except (ValueError, KeyError, TypeError, ImportError, OSError) as err:

@@ -11,18 +11,30 @@ def test_pages():
         assert not t.exception and not t.error, label
 
 
-def test_kaggle_if_downloaded():
-    import pytest
-
-    if not Path("reports/ecommerce.joblib").exists():
-        pytest.skip("Run python ecommerce.py first")
+def test_single_source_and_experiment():
     t = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=180).run()
-    t.radio[0].set_value("Thương mại điện tử").run()
-    t.button[0].click().run()
     assert t.session_state["active"] == "Kaggle E-Commerce"
-    for label in ["Tổng quan", "Khách hàng", "Dự đoán", "Thương mại điện tử"]:
+    assert "Kiểm tra ngoài" not in t.radio[0].options
+    t.radio[0].set_value("Dữ liệu").run()
+    assert not t.file_uploader
+    original = t.session_state["bundle"]
+    t.radio[0].set_value("Huấn luyện").run()
+    t.multiselect[0].set_value(["Logistic Regression"])
+    t.checkbox[0].check().run()
+    t.button[0].click().run()
+    assert not t.error and not t.exception
+    alt = t.session_state["bundle"]
+    assert (
+        alt["report"]["test"] is None
+        and alt["report"]["calibration_split"] == "validation"
+    )
+    assert alt["train"].index.equals(original["train"].index)
+    assert alt["val"].index.equals(original["val"].index)
+    for label in ["Đánh giá", "Kiểm định", "Huấn luyện"]:
         t.radio[0].set_value(label).run()
-        assert not t.error and not t.exception
+        assert not t.exception and not t.error
+    t.button[0].click().run()
+    assert t.session_state["bundle"]["version"] == original["version"]
 
 
 def test_dashboard_groups():

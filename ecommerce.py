@@ -1,4 +1,4 @@
-"""Optional Kaggle experiment for the IRM e-commerce case study."""
+"""Single verified data source for ChurnGuard."""
 
 import hashlib
 import json
@@ -34,7 +34,7 @@ def load():
 
 
 def prepare(d):
-    # Sensitivity analysis only. Equal observations can belong to different people.
+
     out = d.copy()
     for col, values in {
         "PreferredLoginDevice": {"Phone": "Mobile Phone"},
@@ -74,31 +74,37 @@ def segment(d):
     return result
 
 
-def train(fast=False, seed=42):
+FEATURES = [
+    "Tenure",
+    "PreferredLoginDevice",
+    "CityTier",
+    "WarehouseToHome",
+    "PreferredPaymentMode",
+    "HourSpendOnApp",
+    "NumberOfDeviceRegistered",
+    "PreferedOrderCat",
+    "SatisfactionScore",
+    "Complain",
+    "OrderAmountHikeFromlastYear",
+    "CouponUsed",
+    "OrderCount",
+    "DaySinceLastOrder",
+    "CashbackAmount",
+]
+
+
+def train(fast=False):
     raw = load()
     df = prepare(raw)
-    f = [
-        "Tenure",
-        "PreferredLoginDevice",
-        "CityTier",
-        "WarehouseToHome",
-        "PreferredPaymentMode",
-        "HourSpendOnApp",
-        "NumberOfDeviceRegistered",
-        "PreferedOrderCat",
-        "SatisfactionScore",
-        "Complain",
-        "OrderAmountHikeFromlastYear",
-        "CouponUsed",
-        "OrderCount",
-        "DaySinceLastOrder",
-        "CashbackAmount",
-    ]
+    f = FEATURES.copy()
     preset = (
         json.loads((core.ROOT / "reports/ecommerce.json").read_text()) if fast else None
     )
-    b = core.fit(df, "Churn", "CustomerID", 1, f, preset=preset, seed=seed)
+    b = core.fit(df, "Churn", "CustomerID", 1, f, preset=preset)
     b["report"]["audit"] = dict(
+        source=URL,
+        sha256=DIGEST,
+        sheet="E Comm",
         raw=len(raw),
         same_except_id=int(raw.drop(columns="CustomerID").duplicated().sum()),
         profiles=len(df[f].drop_duplicates()),

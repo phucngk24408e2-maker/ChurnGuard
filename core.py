@@ -3,14 +3,18 @@
 import hashlib
 import json
 import re
-import urllib.request
+
 from pathlib import Path
 
-import joblib
+
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import (
+    ExtraTreesClassifier,
+    GradientBoostingClassifier,
+    RandomForestClassifier,
+)
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -24,26 +28,25 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
 
-from validation import RiskModel, chronological, odds, partition, reliability
+from validation import (
+    identify,
+    intervals,
+    RiskModel,
+    chronological,
+    odds,
+    partition,
+    reliability,
+)
 
 ROOT = Path(__file__).parent
-URL = "https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv"
-SHA = "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91"
 SEED = 42
-NAMES = ["Logistic Regression", "Random Forest", "Gradient Boosting", "XGBoost"]
-
-
-def sample():
-    path = ROOT / "data/telco.csv"
-    if not path.exists():
-        path.parent.mkdir(exist_ok=True)
-        payload = urllib.request.urlopen(URL, timeout=40).read()
-        if hashlib.sha256(payload).hexdigest() != SHA:
-            raise ValueError("Dữ liệu mẫu đã thay đổi")
-        path.write_bytes(payload)
-    if hashlib.sha256(path.read_bytes()).hexdigest() != SHA:
-        raise ValueError("Sai mã kiểm tra dữ liệu IBM")
-    return clean(pd.read_csv(path))
+NAMES = [
+    "Logistic Regression",
+    "Random Forest",
+    "Gradient Boosting",
+    "XGBoost",
+    "Extra Trees",
+]
 
 
 def clean(df):
@@ -217,6 +220,7 @@ def fit(
     seed=42,
     date_col=None,
     horizon=30,
+    final=True,
 ):
     d, y = validate(df, target, key, pos)
     if (
@@ -251,7 +255,11 @@ def fit(
         (LogisticRegression(max_iter=500), {"alpha": [10.0, 1.0, 0.1]}),
         (
             RandomForestClassifier(n_estimators=90, n_jobs=2, random_state=SEED),
-            {"min_samples_leaf": [1, 4, 12], "max_features": ["sqrt", 0.7]},
+            {
+                "min_samples_leaf": [1, 4, 12],
+                "max_features": ["sqrt", 0.7],
+                "n_estimators": [90, 300],
+            },
         ),
         (
             GradientBoostingClassifier(n_estimators=70, random_state=SEED),
@@ -261,7 +269,15 @@ def fit(
             XGBClassifier(
                 n_estimators=90, learning_rate=0.07, n_jobs=2, random_state=SEED
             ),
-            {"max_depth": [2, 4], "min_child_weight": [1, 5]},
+            {
+                "max_depth": [2, 4, 7],
+                "min_child_weight": [1, 5],
+                "n_estimators": [90, 300],
+            },
+        ),
+        (
+            ExtraTreesClassifier(n_estimators=250, n_jobs=2, random_state=SEED),
+            {"max_features": ["sqrt", 0.7, 1.0], "min_samples_leaf": [1, 2]},
         ),
     ]
     rows = []
@@ -273,6 +289,15 @@ def fit(
             continue
         pipe = Pipeline([("prep", build(x.loc[tr])), ("model", est)])
         if preset is not None:
+            if (
+                preset.get("protocol") != 4
+                or preset["features"] != features
+                or preset["seed"] != seed
+                or preset["quality"] != info
+            ):
+                raise ValueError(
+                    "Báo cáo khác phiên bản hoặc khác cách chia. Hãy chạy python ecommerce.py."
+                )
             if name != preset["winner"]:
                 continue
             model = pipe.set_params(**preset["leaderboard"][0]["Params"]).fit(
@@ -300,6 +325,10 @@ def fit(
                     Model=name,
                     CV_AP=float(results["mean_test_score"][j]),
                     SD=float(results["std_test_score"][j]),
+                    folds=[
+                        float(results[f"split{k}_test_score"][j])
+                        for k in range(len(folds))
+                    ],
                     Params=params,
                 )
             )
@@ -314,10 +343,11 @@ def fit(
     model = RiskModel(model, x.loc[ca], y.loc[ca])
     pv = model.predict_proba(x.loc[va])[:, 1]
     t = threshold(y.loc[va], pv, beta)
-    pt = model.predict_proba(x.loc[te])[:, 1]
+    ix = te if final else va
+    pt = model.predict_proba(x.loc[ix])[:, 1] if final else pv
     report = dict(
         winner=winner,
-        protocol=3,
+        protocol=4,
         seed=seed,
         group_profiles=True,
         quality=info,
@@ -325,17 +355,24 @@ def fit(
         logistic=coefficients,
         calibrated=model.link is not None,
         calibration=dict(
-            raw=reliability(y.loc[te], model.raw(x.loc[te])),
-            final=reliability(y.loc[te], pt),
+            raw=reliability(y.loc[ix], model.raw(x.loc[ix])),
+            final=reliability(y.loc[ix], pt),
         ),
         threshold=t,
         beta=beta,
         sizes=[len(tr), len(ca), len(va), len(te)],
         leaderboard=sorted(rows, key=lambda r: -r["CV_AP"]),
         validation=scores(y.loc[va], pv, t, 100),
-        test=scores(y.loc[te], pt, t, 100),
+        test=scores(y.loc[te], pt, t, 100) if final else None,
+        calibration_split="test" if final else "validation",
+        positives=[int(y.loc[subset].sum()) for subset in [tr, ca, va, te]],
         features=features,
     )
+    if final:
+        test_groups, _ = identify(
+            x.loc[te], d.loc[te, key], d.loc[te].drop(columns=[target, key])
+        )
+        report["test_intervals"] = intervals(y.loc[te], pt, t, test_groups)
     ver = hashlib.sha256(
         pd.util.hash_pandas_object(d, index=False).values.tobytes()
         + json.dumps(report).encode()
@@ -418,66 +455,23 @@ def drift(bundle, x):
     )
 
 
-def demo(fast=False):
-    d = sample()
-    f = [
-        "Partner",
-        "Dependents",
-        "tenure",
-        "PhoneService",
-        "MultipleLines",
-        "InternetService",
-        "OnlineSecurity",
-        "OnlineBackup",
-        "DeviceProtection",
-        "TechSupport",
-        "StreamingTV",
-        "StreamingMovies",
-        "Contract",
-        "PaperlessBilling",
-        "PaymentMethod",
-        "MonthlyCharges",
-        "TotalCharges",
-    ]
-    preset = json.loads((ROOT / "reports/metrics.json").read_text()) if fast else None
-    return fit(d, "Churn", "customerID", "Yes", f, progress=print, preset=preset)
-
-
-if __name__ == "__main__":
-    from core import demo as train_demo
-
-    b = train_demo()
-    out = ROOT / "reports"
-    out.mkdir(exist_ok=True)
-    (out / "metrics.json").write_text(json.dumps(b["report"], indent=2))
-    joblib.dump(b, out / "demo.joblib", compress=3)
-    print(b["report"])
-
-
 def cohorts(bundle):
     labels, points = bundle["y"], bundle["p"]
     ordered = np.argsort(-points, kind="stable")
     subsets = [("Tất cả khách hàng", ordered)]
     val = bundle["val"]
-    aliases = {
-        "Month-to-month": "Hợp đồng tháng",
-        "One year": "Hợp đồng 1 năm",
-        "Two year": "Hợp đồng 2 năm",
-    }
-    for field in ("Contract", "Complain", "CityTier", "InternetService"):
+    for field in ("Complain", "CityTier", "PreferredLoginDevice"):
         if field not in bundle["train"]:
             continue
         col = val[field]
         if col.nunique() > 8:
             continue
         for v in col.dropna().unique():
-            name = aliases.get(str(v), field + " · " + str(v))
+            name = "Thiết bị · " + str(v)
             if field == "Complain":
                 name = {"0": "Không khiếu nại", "1": "Có khiếu nại"}.get(str(v), name)
             if field == "CityTier":
                 name = "Khu vực cấp " + str(v)
-            if field == "InternetService":
-                name = "Internet · " + str(v)
             subsets.append(
                 (name, ordered[col.eq(v).fillna(False).to_numpy(dtype=bool)[ordered]])
             )

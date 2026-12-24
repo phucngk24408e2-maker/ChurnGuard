@@ -4,6 +4,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-RUN python core.py
+RUN python -c "import ecommerce as ec; ec.train(fast=True)"
 EXPOSE 8501
 CMD ["python","-m","streamlit","run","app.py","--server.address=0.0.0.0","--server.headless=true"]
