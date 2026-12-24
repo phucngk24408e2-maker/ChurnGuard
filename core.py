@@ -19,10 +19,12 @@ from sklearn.metrics import (
     precision_recall_curve,
     roc_auc_score,
 )
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
+
+from validation import RiskModel, chronological, odds, partition, reliability
 
 ROOT = Path(__file__).parent
 URL = "https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv"
@@ -53,7 +55,7 @@ def clean(df):
         if not pd.api.types.is_numeric_dtype(df[c]):
             s = df[c].astype("str").str.strip().replace("", np.nan)
             df[c] = s
-            if not re.search("id$|phone|code|zip", c, re.I):
+            if not re.search("id$|phone|code|zip", c, re.IGNORECASE):
                 x = pd.to_numeric(s, errors="coerce")
                 if x.count() == s.count():
                     df[c] = x
@@ -72,7 +74,7 @@ def advice(d, target, key):
         ):
             reason = "Nguy cơ lộ nhãn"
         elif re.search(
-            "id$|email|address|name$|phone(number)?$|date$|timestamp|gender|seniorcitizen|^age$",
+            "id$|email|address|name$|phone(number)?$|date$|timestamp|maritalstatus|gender|seniorcitizen|^age$",
             n,
         ):
             reason = "Định danh, thời gian hoặc thuộc tính nhạy cảm"
@@ -86,7 +88,7 @@ def advice(d, target, key):
     return result
 
 
-def split(d, target, key, pos):
+def validate(d, target, key, pos):
     d = d.drop_duplicates().reset_index(drop=True)
     if key == target or d[key].isna().any() or d[key].duplicated().any():
         raise ValueError("Chọn mã riêng cho từng khách. Cần một dòng mỗi khách.")
@@ -98,11 +100,23 @@ def split(d, target, key, pos):
     ):
         raise ValueError("Cần nhãn nhị phân đầy đủ và ít nhất 15 bản ghi mỗi lớp.")
     y = (d[target] == pos).astype(int)
-    rest, test = train_test_split(d.index, test_size=0.2, stratify=y, random_state=SEED)
-    train, val = train_test_split(
-        rest, test_size=0.2, stratify=y.loc[rest], random_state=SEED
-    )
-    return d, y, train, val, test
+    return d, y
+
+
+def split(d, target, key, pos):
+    d, y = validate(d, target, key, pos)
+    cols = schema(d, target, key)
+    tr, ca, va, te, _, _ = partition(d[cols], y, d[key])
+    return d, y, tr, ca, va, te
+
+
+def schema(d, target, key):
+    # Only column names, no preliminary data-dependent feature selection.
+    return [
+        c
+        for c, msg in advice(d.iloc[:0], target, key).items()
+        if msg in ("Đề xuất", "Ít thông tin")
+    ]
 
 
 def as_objects(x):
@@ -186,22 +200,8 @@ def threshold(y, p, beta=1):
 
 
 def grouped(y, x):
-    from sklearn.model_selection import StratifiedGroupKFold
-
-    groups = pd.util.hash_pandas_object(x, index=False).to_numpy()
-
-    def partition(indices, n):
-        cv = StratifiedGroupKFold(n, shuffle=True, random_state=SEED)
-        return cv.split(x.iloc[indices], y.iloc[indices], groups[indices])
-
-    rest, te = next(partition(np.arange(len(x)), 5))
-    a, b = next(partition(rest, 5))
-    tr, va = rest[a], rest[b]
-    cv = list(partition(tr, 3))
-    for ix in [tr, va, te] + [tr[j] for pair in cv for j in pair]:
-        if y.iloc[ix].nunique() != 2:
-            raise ValueError("Cần thêm nhóm khách ở cả hai lớp")
-    return tr, va, te, cv
+    tr, cal, va, te, folds, _ = partition(x, y, np.arange(len(x)))
+    return tr, cal, va, te, folds
 
 
 def fit(
@@ -213,41 +213,78 @@ def fit(
     names=NAMES,
     beta=1,
     progress=None,
-    group_profiles=False,
+    preset=None,
+    seed=42,
+    date_col=None,
+    horizon=30,
 ):
-    d, y, tr, va, te = split(df, target, key, pos)
-    allowed = advice(d.loc[tr], target, key)
-    if not features or not names or any(allowed.get(c) != "Đề xuất" for c in features):
+    d, y = validate(df, target, key, pos)
+    if (
+        not features
+        or not names
+        or not set(names) <= set(NAMES)
+        or not set(features) <= set(schema(d, target, key))
+    ):
         raise ValueError("Kiểm tra lại biến đầu vào và thuật toán")
     x = d[features]
-    folds = StratifiedKFold(3, shuffle=True, random_state=SEED)
-    if group_profiles:
-        tr, va, te, folds = grouped(y, x)
+    if date_col in features or date_col in (target, key):
+        raise ValueError("Tách ngày chốt khỏi biến, mã và nhãn")
+    tr, ca, va, te, folds, info = (
+        chronological(
+            x, y, d[key], d[date_col], horizon, metadata=d.drop(columns=[key, target])
+        )
+        if date_col
+        else partition(x, y, d[key], seed, metadata=d.drop(columns=[key, target]))
+    )
+    allowed = advice(d.loc[tr], target, key)
+    for col in features:
+        if allowed[col] != "Đề xuất":
+            raise ValueError("Xem lại biến trên train · " + col)
+        v = x.loc[tr, col]
+        if (
+            v.nunique() == 2
+            and v.notna().all()
+            and y.loc[tr].groupby(v).nunique().max() == 1
+        ):
+            raise ValueError("Biến trùng hoặc đảo nhãn trên train · " + col)
     candidates = [
-        (LogisticRegression(max_iter=500), {"alpha": [10.0, 1.0]}),
+        (LogisticRegression(max_iter=500), {"alpha": [10.0, 1.0, 0.1]}),
         (
             RandomForestClassifier(n_estimators=90, n_jobs=2, random_state=SEED),
-            {"min_samples_leaf": [4, 12]},
+            {"min_samples_leaf": [1, 4, 12], "max_features": ["sqrt", 0.7]},
         ),
         (
             GradientBoostingClassifier(n_estimators=70, random_state=SEED),
-            {"max_depth": [2, 3]},
+            {"max_depth": [2, 3], "learning_rate": [0.05, 0.1]},
         ),
         (
             XGBClassifier(
                 n_estimators=90, learning_rate=0.07, n_jobs=2, random_state=SEED
             ),
-            {"max_depth": [2, 4]},
+            {"max_depth": [2, 4], "min_child_weight": [1, 5]},
         ),
     ]
     rows = []
+    configs = []
+    coefficients = []
     best = -1
     for name, (est, grid) in zip(NAMES, candidates):
         if name not in names:
             continue
+        pipe = Pipeline([("prep", build(x.loc[tr])), ("model", est)])
+        if preset is not None:
+            if name != preset["winner"]:
+                continue
+            model = pipe.set_params(**preset["leaderboard"][0]["Params"]).fit(
+                x.loc[tr], y.loc[tr]
+            )
+            rows = preset["leaderboard"]
+            configs = preset["grid"]
+            coefficients = preset["logistic"]
+            winner = name
+            break
         if progress:
             progress(name)
-        pipe = Pipeline([("prep", build(x.loc[tr])), ("model", est)])
         search = GridSearchCV(
             pipe,
             {"model__" + k: v for k, v in grid.items()},
@@ -256,30 +293,45 @@ def fit(
             error_score="raise",
         )
         search.fit(x.loc[tr], y.loc[tr])
-        p = search.predict_proba(x.loc[va])[:, 1]
-        ap = float(average_precision_score(y.loc[va], p))
-        rows.append(
-            dict(
-                Model=name,
-                CV_AP=float(search.best_score_),
-                Val_AP=ap,
-                Params=str(search.best_params_),
+        results = search.cv_results_
+        for j, params in enumerate(results["params"]):
+            configs.append(
+                dict(
+                    Model=name,
+                    CV_AP=float(results["mean_test_score"][j]),
+                    SD=float(results["std_test_score"][j]),
+                    Params=params,
+                )
             )
-        )
-        if ap > best:
-            best = ap
+        row = configs[len(configs) - len(results["params"]) + search.best_index_]
+        rows.append(row)
+        if name == NAMES[0]:
+            coefficients = odds(search.best_estimator_)
+        if row["CV_AP"] > best:
             model = search.best_estimator_
+            best = row["CV_AP"]
             winner = name
-            pv = p
+    model = RiskModel(model, x.loc[ca], y.loc[ca])
+    pv = model.predict_proba(x.loc[va])[:, 1]
     t = threshold(y.loc[va], pv, beta)
     pt = model.predict_proba(x.loc[te])[:, 1]
     report = dict(
         winner=winner,
-        group_profiles=group_profiles,
+        protocol=3,
+        seed=seed,
+        group_profiles=True,
+        quality=info,
+        grid=configs,
+        logistic=coefficients,
+        calibrated=model.link is not None,
+        calibration=dict(
+            raw=reliability(y.loc[te], model.raw(x.loc[te])),
+            final=reliability(y.loc[te], pt),
+        ),
         threshold=t,
         beta=beta,
-        sizes=[len(tr), len(va), len(te)],
-        leaderboard=sorted(rows, key=lambda r: -r["Val_AP"]),
+        sizes=[len(tr), len(ca), len(va), len(te)],
+        leaderboard=sorted(rows, key=lambda r: -r["CV_AP"]),
         validation=scores(y.loc[va], pv, t, 100),
         test=scores(y.loc[te], pt, t, 100),
         features=features,
@@ -299,6 +351,7 @@ def fit(
         val=d.loc[va],
         y=y.loc[va].to_numpy(),
         p=pv,
+        ids=set(d[key].astype(str)),
     )
 
 
@@ -319,7 +372,7 @@ def align(bundle, d):
 def local(bundle, x):
     import shap
 
-    pre, est = bundle["model"].steps
+    pre, est = bundle["model"].base.steps
     prep = pre[1]
     model = est[1]
     z = prep.transform(x)
@@ -365,16 +418,29 @@ def drift(bundle, x):
     )
 
 
-def demo():
+def demo(fast=False):
     d = sample()
-    args = ("Churn", "customerID", "Yes")
-    tr = split(d, *args)[2]
-    return fit(
-        d,
-        *args,
-        [c for c, r in advice(d.loc[tr], *args[:2]).items() if r == "Đề xuất"],
-        progress=print,
-    )
+    f = [
+        "Partner",
+        "Dependents",
+        "tenure",
+        "PhoneService",
+        "MultipleLines",
+        "InternetService",
+        "OnlineSecurity",
+        "OnlineBackup",
+        "DeviceProtection",
+        "TechSupport",
+        "StreamingTV",
+        "StreamingMovies",
+        "Contract",
+        "PaperlessBilling",
+        "PaymentMethod",
+        "MonthlyCharges",
+        "TotalCharges",
+    ]
+    preset = json.loads((ROOT / "reports/metrics.json").read_text()) if fast else None
+    return fit(d, "Churn", "customerID", "Yes", f, progress=print, preset=preset)
 
 
 if __name__ == "__main__":

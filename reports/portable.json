@@ -1,0 +1,447 @@
+{
+  "winner": "Random Forest",
+  "protocol": 3,
+  "seed": 42,
+  "group_profiles": true,
+  "quality": {
+    "groups": 1894,
+    "duplicates": 1826,
+    "pairs": 2815,
+    "near": 0,
+    "largest": 4,
+    "fold_positives": [
+      114,
+      114,
+      112,
+      114,
+      114
+    ],
+    "overlap": 0
+  },
+  "grid": [
+    {
+      "Model": "Logistic Regression",
+      "CV_AP": 0.586837450365619,
+      "SD": 0.04550999562263477,
+      "Params": {
+        "model__alpha": 10.0
+      }
+    },
+    {
+      "Model": "Logistic Regression",
+      "CV_AP": 0.58871201422025,
+      "SD": 0.04603585291854737,
+      "Params": {
+        "model__alpha": 1.0
+      }
+    },
+    {
+      "Model": "Logistic Regression",
+      "CV_AP": 0.5887004467488515,
+      "SD": 0.04612489456117406,
+      "Params": {
+        "model__alpha": 0.1
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6329299512797493,
+      "SD": 0.06627495575087987,
+      "Params": {
+        "model__max_features": "sqrt",
+        "model__min_samples_leaf": 1
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6390379458291485,
+      "SD": 0.0776591018399536,
+      "Params": {
+        "model__max_features": "sqrt",
+        "model__min_samples_leaf": 4
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6323979288443975,
+      "SD": 0.06910858980677076,
+      "Params": {
+        "model__max_features": "sqrt",
+        "model__min_samples_leaf": 12
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6141931236655641,
+      "SD": 0.05788356751790501,
+      "Params": {
+        "model__max_features": 0.7,
+        "model__min_samples_leaf": 1
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6365012121071382,
+      "SD": 0.07405950843600595,
+      "Params": {
+        "model__max_features": 0.7,
+        "model__min_samples_leaf": 4
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6384146193041637,
+      "SD": 0.07545987648329502,
+      "Params": {
+        "model__max_features": 0.7,
+        "model__min_samples_leaf": 12
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6242211893997643,
+      "SD": 0.07891244563219828,
+      "Params": {
+        "model__learning_rate": 0.05,
+        "model__max_depth": 2
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6168737020138224,
+      "SD": 0.09911556244585401,
+      "Params": {
+        "model__learning_rate": 0.05,
+        "model__max_depth": 3
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6253631061231433,
+      "SD": 0.08758215573159044,
+      "Params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 2
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6249050532880795,
+      "SD": 0.10024604003364292,
+      "Params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 3
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6205002819526848,
+      "SD": 0.08468032701438412,
+      "Params": {
+        "model__max_depth": 2,
+        "model__min_child_weight": 1
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6214200482244332,
+      "SD": 0.0859564875418921,
+      "Params": {
+        "model__max_depth": 2,
+        "model__min_child_weight": 5
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.620679666880099,
+      "SD": 0.07256597731268194,
+      "Params": {
+        "model__max_depth": 4,
+        "model__min_child_weight": 1
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6317230801470854,
+      "SD": 0.07980971266438765,
+      "Params": {
+        "model__max_depth": 4,
+        "model__min_child_weight": 5
+      }
+    }
+  ],
+  "logistic": [
+    {
+      "feature": "Tenure",
+      "beta": -1.456850836993332,
+      "sd": 8.454765537598705,
+      "per_unit": -0.17231120490741628,
+      "OR": 0.841717185885846
+    },
+    {
+      "feature": "CityTier",
+      "beta": 0.2583636269779753,
+      "sd": 0.9208734546377948,
+      "per_unit": 0.2805636601606645,
+      "OR": 1.3238758181271593
+    },
+    {
+      "feature": "WarehouseToHome",
+      "beta": 0.18223268826808617,
+      "sd": 8.427668079202439,
+      "per_unit": 0.021623144926387745,
+      "OR": 1.0218586192940757
+    },
+    {
+      "feature": "HourSpendOnApp",
+      "beta": -0.02437283833037802,
+      "sd": 0.7087587706304082,
+      "per_unit": -0.034388058871849314,
+      "OR": 0.9661964907582928
+    },
+    {
+      "feature": "NumberOfDeviceRegistered",
+      "beta": 0.36378725209849005,
+      "sd": 0.991184478838583,
+      "per_unit": 0.36702274890821185,
+      "OR": 1.4434307552154444
+    },
+    {
+      "feature": "SatisfactionScore",
+      "beta": 0.3592112750379125,
+      "sd": 1.372940117197271,
+      "per_unit": 0.2616365204414077,
+      "OR": 1.2990542769299878
+    },
+    {
+      "feature": "Complain",
+      "beta": 0.6215392315953897,
+      "sd": 0.45215418480712277,
+      "per_unit": 1.3746178902679451,
+      "OR": 3.953565738313072
+    },
+    {
+      "feature": "OrderCount",
+      "beta": 0.3368135742423756,
+      "sd": 2.9200942317271372,
+      "per_unit": 0.1153433922038748,
+      "OR": 1.122258746316358
+    },
+    {
+      "feature": "DaySinceLastOrder",
+      "beta": -0.4619144017793896,
+      "sd": 3.594327152724723,
+      "per_unit": -0.12851206419238434,
+      "OR": 0.8794029530680102
+    },
+    {
+      "feature": "CashbackAmount",
+      "beta": -0.2656517336667973,
+      "sd": 50.22674604672896,
+      "per_unit": -0.005289049253153798,
+      "OR": 0.9947249131410714
+    }
+  ],
+  "calibrated": true,
+  "calibration": {
+    "raw": {
+      "Brier": 0.09434237221605471,
+      "ECE": 0.02439202859730463,
+      "bins": [
+        {
+          "n": 695,
+          "score": 0.037045921349065127,
+          "rate": 0.04460431654676259
+        },
+        {
+          "n": 143,
+          "score": 0.1419766735223164,
+          "rate": 0.11188811188811189
+        },
+        {
+          "n": 82,
+          "score": 0.25133895447988625,
+          "rate": 0.2682926829268293
+        },
+        {
+          "n": 56,
+          "score": 0.3513479218506898,
+          "rate": 0.39285714285714285
+        },
+        {
+          "n": 49,
+          "score": 0.4540649663222367,
+          "rate": 0.5306122448979592
+        },
+        {
+          "n": 50,
+          "score": 0.5541854481212837,
+          "rate": 0.7
+        },
+        {
+          "n": 18,
+          "score": 0.6595503153626999,
+          "rate": 0.6111111111111112
+        },
+        {
+          "n": 25,
+          "score": 0.7230564305760281,
+          "rate": 0.76
+        },
+        {
+          "n": 8,
+          "score": 0.8302607551013483,
+          "rate": 1.0
+        }
+      ]
+    },
+    "final": {
+      "Brier": 0.09436297563698344,
+      "ECE": 0.0384544555980765,
+      "bins": [
+        {
+          "n": 798,
+          "score": 0.04440450945562677,
+          "rate": 0.05137844611528822
+        },
+        {
+          "n": 81,
+          "score": 0.141961152037834,
+          "rate": 0.14814814814814814
+        },
+        {
+          "n": 48,
+          "score": 0.24087282243048325,
+          "rate": 0.375
+        },
+        {
+          "n": 29,
+          "score": 0.34293889737063843,
+          "rate": 0.1724137931034483
+        },
+        {
+          "n": 28,
+          "score": 0.45020686065222604,
+          "rate": 0.6071428571428571
+        },
+        {
+          "n": 22,
+          "score": 0.5603881940071969,
+          "rate": 0.7272727272727273
+        },
+        {
+          "n": 25,
+          "score": 0.6520338478298779,
+          "rate": 0.44
+        },
+        {
+          "n": 32,
+          "score": 0.7587714827216729,
+          "rate": 0.78125
+        },
+        {
+          "n": 25,
+          "score": 0.8467901117771948,
+          "rate": 0.52
+        },
+        {
+          "n": 38,
+          "score": 0.936696240535287,
+          "rate": 0.8421052631578947
+        }
+      ]
+    }
+  },
+  "threshold": 0.27194882604900744,
+  "beta": 1,
+  "sizes": [
+    3378,
+    562,
+    564,
+    1126
+  ],
+  "leaderboard": [
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6390379458291485,
+      "SD": 0.0776591018399536,
+      "Params": {
+        "model__max_features": "sqrt",
+        "model__min_samples_leaf": 4
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6317230801470854,
+      "SD": 0.07980971266438765,
+      "Params": {
+        "model__max_depth": 4,
+        "model__min_child_weight": 5
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6253631061231433,
+      "SD": 0.08758215573159044,
+      "Params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 2
+      }
+    },
+    {
+      "Model": "Logistic Regression",
+      "CV_AP": 0.58871201422025,
+      "SD": 0.04603585291854737,
+      "Params": {
+        "model__alpha": 1.0
+      }
+    }
+  ],
+  "validation": {
+    "AP": 0.718305582214624,
+    "AUC": 0.9147302350427351,
+    "Precision": 0.6875,
+    "Recall": 0.8020833333333334,
+    "F1": 0.7403846153846154,
+    "Accuracy": 0.9042553191489362,
+    "TN": 433,
+    "FP": 35,
+    "FN": 19,
+    "TP": 77,
+    "K": 100,
+    "Hits": 66,
+    "P_K": 0.66,
+    "R_K": 0.6875,
+    "Lift": 3.8775000000000004
+  },
+  "test": {
+    "AP": 0.6122788028163904,
+    "AUC": 0.8478744939271254,
+    "Precision": 0.587378640776699,
+    "Recall": 0.6368421052631579,
+    "F1": 0.6111111111111112,
+    "Accuracy": 0.8632326820603907,
+    "TN": 851,
+    "FP": 85,
+    "FN": 69,
+    "TP": 121,
+    "K": 100,
+    "Hits": 72,
+    "P_K": 0.72,
+    "R_K": 0.37894736842105264,
+    "Lift": 4.266947368421053
+  },
+  "features": [
+    "Tenure",
+    "PreferredLoginDevice",
+    "CityTier",
+    "WarehouseToHome",
+    "HourSpendOnApp",
+    "NumberOfDeviceRegistered",
+    "SatisfactionScore",
+    "Complain",
+    "OrderCount",
+    "DaySinceLastOrder",
+    "CashbackAmount"
+  ]
+}

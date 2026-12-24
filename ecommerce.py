@@ -74,17 +74,30 @@ def segment(d):
     return result
 
 
-def train():
+def train(fast=False, seed=42):
     raw = load()
     df = prepare(raw)
     f = [
-        c
-        for c, v in core.advice(
-            df.loc[core.split(df, "Churn", "CustomerID", 1)[2]], "Churn", "CustomerID"
-        ).items()
-        if v == "Đề xuất"
+        "Tenure",
+        "PreferredLoginDevice",
+        "CityTier",
+        "WarehouseToHome",
+        "PreferredPaymentMode",
+        "HourSpendOnApp",
+        "NumberOfDeviceRegistered",
+        "PreferedOrderCat",
+        "SatisfactionScore",
+        "Complain",
+        "OrderAmountHikeFromlastYear",
+        "CouponUsed",
+        "OrderCount",
+        "DaySinceLastOrder",
+        "CashbackAmount",
     ]
-    b = core.fit(df, "Churn", "CustomerID", 1, f, group_profiles=True)
+    preset = (
+        json.loads((core.ROOT / "reports/ecommerce.json").read_text()) if fast else None
+    )
+    b = core.fit(df, "Churn", "CustomerID", 1, f, preset=preset, seed=seed)
     b["report"]["audit"] = dict(
         raw=len(raw),
         same_except_id=int(raw.drop(columns="CustomerID").duplicated().sum()),

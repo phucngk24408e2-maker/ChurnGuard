@@ -1,71 +1,386 @@
 {
-  "winner": "Gradient Boosting",
-  "threshold": 0.35327885211736815,
-  "beta": 1,
-  "sizes": [
-    4507,
-    1127,
-    1409
-  ],
-  "leaderboard": [
+  "winner": "XGBoost",
+  "protocol": 3,
+  "seed": 42,
+  "group_profiles": true,
+  "quality": {
+    "groups": 6972,
+    "duplicates": 71,
+    "pairs": 0,
+    "near": 0,
+    "largest": 5,
+    "fold_positives": [
+      224,
+      225,
+      224,
+      224,
+      224
+    ],
+    "overlap": 0
+  },
+  "grid": [
     {
-      "Model": "Gradient Boosting",
-      "CV_AP": 0.6637868042087672,
-      "Val_AP": 0.6704495917695652,
-      "Params": "{'model__max_depth': 2}"
-    },
-    {
-      "Model": "XGBoost",
-      "CV_AP": 0.6649707569615328,
-      "Val_AP": 0.6689171529889948,
-      "Params": "{'model__max_depth': 2}"
+      "Model": "Logistic Regression",
+      "CV_AP": 0.6482533687745597,
+      "SD": 0.01545808745946503,
+      "Params": {
+        "model__alpha": 10.0
+      }
     },
     {
       "Model": "Logistic Regression",
-      "CV_AP": 0.6584997472077687,
-      "Val_AP": 0.6643212908100452,
-      "Params": "{'model__alpha': 1.0}"
+      "CV_AP": 0.6489591203061429,
+      "SD": 0.015485827742029303,
+      "Params": {
+        "model__alpha": 1.0
+      }
+    },
+    {
+      "Model": "Logistic Regression",
+      "CV_AP": 0.6498252855815769,
+      "SD": 0.01566534917402319,
+      "Params": {
+        "model__alpha": 0.1
+      }
     },
     {
       "Model": "Random Forest",
-      "CV_AP": 0.6654724493254726,
-      "Val_AP": 0.6623735294654303,
-      "Params": "{'model__min_samples_leaf': 12}"
+      "CV_AP": 0.5960281069028228,
+      "SD": 0.025196218433593768,
+      "Params": {
+        "model__max_features": "sqrt",
+        "model__min_samples_leaf": 1
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6432876565701015,
+      "SD": 0.018008056208470333,
+      "Params": {
+        "model__max_features": "sqrt",
+        "model__min_samples_leaf": 4
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6545811188263843,
+      "SD": 0.021934275219197295,
+      "Params": {
+        "model__max_features": "sqrt",
+        "model__min_samples_leaf": 12
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.5946190253729482,
+      "SD": 0.018683958306519886,
+      "Params": {
+        "model__max_features": 0.7,
+        "model__min_samples_leaf": 1
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6287911155376092,
+      "SD": 0.01863862670255078,
+      "Params": {
+        "model__max_features": 0.7,
+        "model__min_samples_leaf": 4
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6465683067428754,
+      "SD": 0.019311546167936507,
+      "Params": {
+        "model__max_features": 0.7,
+        "model__min_samples_leaf": 12
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6515745613587889,
+      "SD": 0.01752783451507405,
+      "Params": {
+        "model__learning_rate": 0.05,
+        "model__max_depth": 2
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6531755553503445,
+      "SD": 0.018332682600487565,
+      "Params": {
+        "model__learning_rate": 0.05,
+        "model__max_depth": 3
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6564992138302121,
+      "SD": 0.020097795720721387,
+      "Params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 2
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6515042277220852,
+      "SD": 0.018794729074700436,
+      "Params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 3
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6589941696077759,
+      "SD": 0.018743777094253965,
+      "Params": {
+        "model__max_depth": 2,
+        "model__min_child_weight": 1
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6593526663153824,
+      "SD": 0.019151782089731912,
+      "Params": {
+        "model__max_depth": 2,
+        "model__min_child_weight": 5
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6502276771008051,
+      "SD": 0.017544503336260984,
+      "Params": {
+        "model__max_depth": 4,
+        "model__min_child_weight": 1
+      }
+    },
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6528499732887905,
+      "SD": 0.021030258565365646,
+      "Params": {
+        "model__max_depth": 4,
+        "model__min_child_weight": 5
+      }
+    }
+  ],
+  "logistic": [
+    {
+      "feature": "tenure",
+      "beta": -1.2258424550130584,
+      "sd": 24.55067537589171,
+      "per_unit": -0.04993110927680678,
+      "OR": 0.9512949576409773
+    },
+    {
+      "feature": "MonthlyCharges",
+      "beta": 0.18970972304641676,
+      "sd": 30.205880988364722,
+      "per_unit": 0.00628055586657091,
+      "OR": 1.0063003199123006
+    },
+    {
+      "feature": "TotalCharges",
+      "beta": 0.5734534905287901,
+      "sd": 2263.6212649904774,
+      "per_unit": 0.0002533345570647847,
+      "OR": 1.0002533666489737
+    }
+  ],
+  "calibrated": true,
+  "calibration": {
+    "raw": {
+      "Brier": 0.12963023781776428,
+      "ECE": 0.036526247235477385,
+      "bins": [
+        {
+          "n": 484,
+          "score": 0.0449053980410099,
+          "rate": 0.012396694214876033
+        },
+        {
+          "n": 264,
+          "score": 0.14733441174030304,
+          "rate": 0.1553030303030303
+        },
+        {
+          "n": 147,
+          "score": 0.25289902091026306,
+          "rate": 0.2789115646258503
+        },
+        {
+          "n": 136,
+          "score": 0.35161349177360535,
+          "rate": 0.3161764705882353
+        },
+        {
+          "n": 129,
+          "score": 0.44582247734069824,
+          "rate": 0.5348837209302325
+        },
+        {
+          "n": 101,
+          "score": 0.5495180487632751,
+          "rate": 0.6138613861386139
+        },
+        {
+          "n": 84,
+          "score": 0.6496472954750061,
+          "rate": 0.6666666666666666
+        },
+        {
+          "n": 49,
+          "score": 0.7601380348205566,
+          "rate": 0.8163265306122449
+        },
+        {
+          "n": 16,
+          "score": 0.821852445602417,
+          "rate": 1.0
+        }
+      ]
+    },
+    "final": {
+      "Brier": 0.13080710172653198,
+      "ECE": 0.05045465791584752,
+      "bins": [
+        {
+          "n": 581,
+          "score": 0.06650473922491074,
+          "rate": 0.03098106712564544
+        },
+        {
+          "n": 251,
+          "score": 0.13658447563648224,
+          "rate": 0.1952191235059761
+        },
+        {
+          "n": 130,
+          "score": 0.24628879129886627,
+          "rate": 0.2923076923076923
+        },
+        {
+          "n": 100,
+          "score": 0.3489840030670166,
+          "rate": 0.41
+        },
+        {
+          "n": 87,
+          "score": 0.4450342059135437,
+          "rate": 0.5172413793103449
+        },
+        {
+          "n": 65,
+          "score": 0.5462853312492371,
+          "rate": 0.6615384615384615
+        },
+        {
+          "n": 65,
+          "score": 0.6506184935569763,
+          "rate": 0.6
+        },
+        {
+          "n": 71,
+          "score": 0.7480969429016113,
+          "rate": 0.676056338028169
+        },
+        {
+          "n": 59,
+          "score": 0.8569670915603638,
+          "rate": 0.8813559322033898
+        },
+        {
+          "n": 1,
+          "score": 0.9170434474945068,
+          "rate": 1.0
+        }
+      ]
+    }
+  },
+  "threshold": 0.2877019941806793,
+  "beta": 1,
+  "sizes": [
+    4225,
+    704,
+    704,
+    1410
+  ],
+  "leaderboard": [
+    {
+      "Model": "XGBoost",
+      "CV_AP": 0.6593526663153824,
+      "SD": 0.019151782089731912,
+      "Params": {
+        "model__max_depth": 2,
+        "model__min_child_weight": 5
+      }
+    },
+    {
+      "Model": "Gradient Boosting",
+      "CV_AP": 0.6564992138302121,
+      "SD": 0.020097795720721387,
+      "Params": {
+        "model__learning_rate": 0.1,
+        "model__max_depth": 2
+      }
+    },
+    {
+      "Model": "Random Forest",
+      "CV_AP": 0.6545811188263843,
+      "SD": 0.021934275219197295,
+      "Params": {
+        "model__max_features": "sqrt",
+        "model__min_samples_leaf": 12
+      }
+    },
+    {
+      "Model": "Logistic Regression",
+      "CV_AP": 0.6498252855815769,
+      "SD": 0.01566534917402319,
+      "Params": {
+        "model__alpha": 0.1
+      }
     }
   ],
   "validation": {
-    "AP": 0.6704495917695652,
-    "AUC": 0.8512574119852002,
-    "Precision": 0.6056338028169014,
-    "Recall": 0.7190635451505016,
-    "F1": 0.6574923547400612,
-    "Accuracy": 0.8012422360248447,
-    "TN": 688,
-    "FP": 140,
-    "FN": 84,
-    "TP": 215,
+    "AP": 0.6900085313771713,
+    "AUC": 0.8467609305019705,
+    "Precision": 0.5897435897435898,
+    "Recall": 0.7379679144385026,
+    "F1": 0.6555819477434679,
+    "Accuracy": 0.7940340909090909,
+    "TN": 421,
+    "FP": 96,
+    "FN": 49,
+    "TP": 138,
     "K": 100,
-    "Hits": 75,
-    "P_K": 0.75,
-    "R_K": 0.2508361204013378,
-    "Lift": 2.8269230769230766
+    "Hits": 74,
+    "P_K": 0.74,
+    "R_K": 0.39572192513368987,
+    "Lift": 2.7858823529411763
   },
   "test": {
-    "AP": 0.6590824435680599,
-    "AUC": 0.8429770854323284,
-    "Precision": 0.5630252100840336,
-    "Recall": 0.7165775401069518,
-    "F1": 0.6305882352941177,
-    "Accuracy": 0.7771469127040455,
-    "TN": 827,
-    "FP": 208,
-    "FN": 106,
-    "TP": 268,
+    "AP": 0.6889838382994204,
+    "AUC": 0.8655578324695972,
+    "Precision": 0.5897435897435898,
+    "Recall": 0.7379679144385026,
+    "F1": 0.6555819477434679,
+    "Accuracy": 0.7943262411347518,
+    "TN": 844,
+    "FP": 192,
+    "FN": 98,
+    "TP": 276,
     "K": 100,
-    "Hits": 81,
-    "P_K": 0.81,
-    "R_K": 0.21657754010695188,
-    "Lift": 3.051577540106952
+    "Hits": 83,
+    "P_K": 0.83,
+    "R_K": 0.22192513368983957,
+    "Lift": 3.1291443850267378
   },
   "features": [
     "Partner",

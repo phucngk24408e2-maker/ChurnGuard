@@ -20,8 +20,12 @@ def data():
 
 
 def test_split(data):
-    d, y, tr, va, te = cg.split(data, "Exited", "ID", 1)
-    assert len(set(tr) | set(va) | set(te)) == len(data) == len(tr) + len(va) + len(te)
+    d, y, tr, ca, va, te = cg.split(data, "Exited", "ID", 1)
+    assert (
+        len(set(tr) | set(ca) | set(va) | set(te))
+        == len(data)
+        == len(tr) + len(ca) + len(va) + len(te)
+    )
     assert cg.advice(d, "Exited", "ID")["ChurnReason"] != "Đề xuất"
     with pytest.raises(ValueError):
         cg.split(d.assign(ID=1), "Exited", "ID", 1)
@@ -69,11 +73,13 @@ def test_segments():
 def test_group_cv():
     x = pd.DataFrame({"value": np.repeat(np.arange(120), 2)})
     y = x.value % 2
-    tr, va, te, folds = cg.grouped(y, x)
+    tr, ca, va, te, folds = cg.grouped(y, x)
 
     def separated(a, b):
         assert set(x.value.iloc[a]).isdisjoint(x.value.iloc[b])
 
+    for ix in (tr, va, te):
+        separated(ix, ca)
     separated(tr, va)
     separated(tr, te)
     separated(va, te)

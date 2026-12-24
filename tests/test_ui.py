@@ -33,7 +33,7 @@ def test_dashboard_groups():
     from core import cohorts
 
     subsets, groups = cohorts(bundle)
-    assert groups[0]["sum"][100] == 75
+    assert groups[0]["sum"][100] == bundle["report"]["validation"]["Hits"]
     assert len(groups) > 1
     for (name, ix), g in zip(subsets, groups):
         assert name == g["name"]
