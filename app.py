@@ -51,7 +51,10 @@ def starter():
 
 
 def read(f):
-    buf = BytesIO(f.getvalue())
+    payload = f.getvalue()
+    if len(payload) > 25 * 1024 * 1024:
+        raise ValueError("Tệp vượt quá giới hạn 25 MB")
+    buf = BytesIO(payload)
     if f.name.lower().endswith(".xlsx"):
         book = pd.ExcelFile(buf)
         sheet = st.selectbox("Trang tính", book.sheet_names, key="sheet" + f.name)

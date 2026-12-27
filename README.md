@@ -36,9 +36,10 @@ Dùng seed 42. So sánh Logistic Regression (3 cấu hình), Random Forest (12),
 ## Sử dụng
 
 - Tổng quan và Ngân sách dùng validation. K là giới hạn liên hệ. Giá trị giữ thêm và chi phí chỉ là giả định mô phỏng.
+- Thanh điều hướng gồm Tổng quan, Dữ liệu, Biến đầu vào, Huấn luyện, Đánh giá, Dự đoán, Khách hàng, Thương mại điện tử, Kiểm định và Ngân sách; các tên tương ứng với `pages` trong `app.py`.
 - Dữ liệu, Biến đầu vào và Kiểm định giải thích nguồn, cách chia, phân phối điểm, hệ số và kết quả từng fold.
 - Huấn luyện thử trong phiên chỉ báo cáo validation và không chấm test. Khôi phục mô hình chính thức để xem điểm test tại Đánh giá. Thanh trượt chỉ đổi chỉ số validation.
-- Dự đoán nhận CSV hoặc XLSX tối đa 25 MB, 50.000 dòng và 150 cột. Cần mã duy nhất và các biến tương thích. Không tải thông tin nhạy cảm lên dịch vụ công khai. SHAP giải thích điểm trước hiệu chỉnh.
+- Dự đoán nhận CSV hoặc XLSX tối đa 25 MB, 50.000 dòng và 150 cột; `app.py` kiểm tra cả ba giới hạn trước khi xử lý. Cần mã duy nhất và các biến tương thích. Không tải thông tin nhạy cảm lên dịch vụ công khai. SHAP giải thích điểm trước hiệu chỉnh.
 
 ## Chạy cục bộ và tái lập
 
